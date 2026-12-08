@@ -234,3 +234,12 @@ async def test_analytics_endpoints(client, world):
     assert any(h["sanctioned"] and h["geofence_name"].startswith("Test Yard") for h in hs["hotspots"])
 
     assert (await client.get("/analytics/summary", headers=driver_h)).status_code == 403
+
+
+async def test_company_directory_for_company_users_not_drivers(client, world):
+    owner_h = await _token(client, world["owner"])
+    r = await client.get("/companies", headers=owner_h, params={"company_type": "IMPORTER", "limit": 200})
+    assert r.status_code == 200 and str(world["outsider"].company_id) in [c["company_id"] for c in r.json()["items"]]
+    assert (await client.get("/companies", headers=await _token(client, world["driver"]))).status_code == 403
+    r = await client.post("/companies", headers=owner_h, json={"name": "X Co", "pan_vat_no": "612345678", "company_type": "IMPORTER"})
+    assert r.status_code == 403

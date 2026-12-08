@@ -3,23 +3,25 @@ import uuid
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
 
-from app.api.deps import AUTH_ERRORS, NOT_FOUND, CurrentUser, DbSession, commit_or_conflict, not_found, require_roles
+from app.api.deps import AUTH_ERRORS, NOT_FOUND, DbSession, commit_or_conflict, not_found, require_roles
 from app.models import Company, CompanyType, UserRole
 from app.schemas.common import Page
 from app.schemas.company import CompanyCreate, CompanyRead, CompanyUpdate
 
 router = APIRouter(prefix="/companies", tags=["Companies"], responses=AUTH_ERRORS)
+directory_users = Depends(require_roles(UserRole.ADMIN, UserRole.SME_OWNER, UserRole.AGENT))
 admin_only = Depends(require_roles(UserRole.ADMIN))
 
 
 @router.get(
     "",
     response_model=Page[CompanyRead],
-    summary="List companies",
-    description="Admins see all companies; other users see only their own company.",
+    summary="Company directory",
+    description="Registered importers, exporters, forwarders and clearing agents, e.g. to pick the importer and "
+    "clearing agent when creating a shipment. Available to admins, SME owners and agents (not drivers).",
+    dependencies=[directory_users],
 )
 async def list_companies(
-    user: CurrentUser,
     db: DbSession,
     company_type: CompanyType | None = None,
     q: str | None = Query(None, description="Case-insensitive name search"),
@@ -27,8 +29,6 @@ async def list_companies(
     offset: int = Query(0, ge=0),
 ) -> Page[CompanyRead]:
     stmt = select(Company)
-    if user.role != UserRole.ADMIN:
-        stmt = stmt.where(Company.company_id == user.company_id)
     if company_type:
         stmt = stmt.where(Company.company_type == company_type)
     if q:
@@ -53,10 +53,12 @@ async def create_company(body: CompanyCreate, db: DbSession) -> Company:
     return company
 
 
-@router.get("/{company_id}", response_model=CompanyRead, summary="Get a company", responses=NOT_FOUND)
-async def get_company(company_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Company:
+@router.get(
+    "/{company_id}", response_model=CompanyRead, summary="Get a company", dependencies=[directory_users], responses=NOT_FOUND
+)
+async def get_company(company_id: uuid.UUID, db: DbSession) -> Company:
     company = await db.get(Company, company_id)
-    if company is None or (user.role != UserRole.ADMIN and user.company_id != company_id):
+    if company is None:
         raise not_found("Company")
     return company
 
