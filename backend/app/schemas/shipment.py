@@ -45,7 +45,22 @@ class ShipmentLegRead(ORMModel, ShipmentLegBase):
     driver_phone: str | None = None
 
 
-class ShipmentCreate(BaseModel):
+class ColdChainFields(BaseModel):
+    cold_chain_enabled: bool = Field(default=False, description="Premium add-on: monitor container temperature/humidity.")
+    temp_min_c: float | None = Field(default=None, ge=-40, le=60, examples=[2.0])
+    temp_max_c: float | None = Field(default=None, ge=-40, le=60, examples=[8.0])
+    humidity_max_pct: float | None = Field(default=None, gt=0, le=100, examples=[75.0])
+
+    @model_validator(mode="after")
+    def _cold_chain_limits(self):
+        if self.temp_min_c is not None and self.temp_max_c is not None and self.temp_min_c >= self.temp_max_c:
+            raise ValueError("temp_min_c must be lower than temp_max_c")
+        if self.cold_chain_enabled and self.temp_min_c is None and self.temp_max_c is None and self.humidity_max_pct is None:
+            raise ValueError("cold chain needs at least one limit (temp_min_c, temp_max_c or humidity_max_pct)")
+        return self
+
+
+class ShipmentCreate(ColdChainFields):
     importer_id: uuid.UUID
     clearing_agent_id: uuid.UUID | None = None
     tracking_code: str = Field(pattern=TRACKING_CODE_PATTERN, examples=["NPL-CN-8842"])
@@ -74,6 +89,10 @@ class ShipmentUpdate(BaseModel):
     destination_location: GeoPoint | None = None
     planned_route: GeoJSONLineString | None = None
     status: ShipmentStatus | None = None
+    cold_chain_enabled: bool | None = None
+    temp_min_c: float | None = Field(default=None, ge=-40, le=60)
+    temp_max_c: float | None = Field(default=None, ge=-40, le=60)
+    humidity_max_pct: float | None = Field(default=None, gt=0, le=100)
 
 
 class ShipmentRead(ORMModel):
@@ -89,6 +108,10 @@ class ShipmentRead(ORMModel):
     destination_location: PointOut | None
     status: ShipmentStatus
     predicted_eta: datetime | None
+    cold_chain_enabled: bool
+    temp_min_c: float | None
+    temp_max_c: float | None
+    humidity_max_pct: float | None
     created_at: datetime
     updated_at: datetime
     legs: list[ShipmentLegRead]
@@ -103,6 +126,9 @@ class LivePosition(BaseModel):
     longitude: float
     speed_kmh: float | None
     altitude_m: float | None
+    temperature_c: float | None = None
+    humidity_pct: float | None = None
+    battery_level: int | None = None
     recorded_at: datetime
     device_id: uuid.UUID
 
@@ -126,6 +152,8 @@ class TrackPoint(BaseModel):
     speed_kmh: float | None
     altitude_m: float | None
     battery_level: int | None
+    temperature_c: float | None = None
+    humidity_pct: float | None = None
     is_offline_sync: bool
     recorded_at: datetime
 

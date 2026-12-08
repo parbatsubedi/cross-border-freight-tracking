@@ -61,6 +61,9 @@ class AlertEventType(str, enum.Enum):
     ENTER_GEOFENCE = "ENTER_GEOFENCE"
     EXIT_GEOFENCE = "EXIT_GEOFENCE"
     ARRIVED_DESTINATION = "ARRIVED_DESTINATION"
+    # Cold-chain premium add-on (reefer containers: medicines, dairy, fresh produce).
+    TEMPERATURE_EXCURSION = "TEMPERATURE_EXCURSION"
+    HUMIDITY_EXCURSION = "HUMIDITY_EXCURSION"
 
 
 def db_enum(enum_cls: type[enum.Enum], name: str) -> SAEnum:

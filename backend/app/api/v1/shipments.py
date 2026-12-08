@@ -131,6 +131,10 @@ async def get_shipment(shipment_id: uuid.UUID, user: CurrentUser, db: DbSession)
 async def update_shipment(shipment_id: uuid.UUID, body: ShipmentUpdate, user: CurrentUser, db: DbSession) -> Shipment:
     shipment = await _get_or_404(db, user, shipment_id)
     data = _apply_geometry(body.model_dump(exclude_unset=True), body)
+    # Validate the merged state before mutating: a partial update may conflict with stored values.
+    lo, hi = data.get("temp_min_c", shipment.temp_min_c), data.get("temp_max_c", shipment.temp_max_c)
+    if lo is not None and hi is not None and lo >= hi:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "temp_min_c must be lower than temp_max_c")
     for k, v in data.items():
         setattr(shipment, k, v)
     await commit_or_conflict(db, "Referenced company does not exist")
@@ -194,6 +198,7 @@ async def tracking(shipment_id: uuid.UUID, user: CurrentUser, db: DbSession, red
         lat, lon = repo.point_latlon(last.filtered_location or last.raw_location)
         position = LivePosition(
             latitude=lat, longitude=lon, speed_kmh=last.speed_kmh, altitude_m=last.altitude_m,
+            temperature_c=last.temperature_c, humidity_pct=last.humidity_pct, battery_level=last.battery_level,
             recorded_at=last.recorded_at, device_id=last.device_id,
         )
         remaining_km = (await GeofenceService(db, redis).remaining_distance(shipment, lat, lon)).best_km
@@ -234,7 +239,8 @@ async def track(
         out.append(
             TrackPoint(
                 latitude=flat, longitude=flon, raw_latitude=rlat, raw_longitude=rlon, speed_kmh=log.speed_kmh,
-                altitude_m=log.altitude_m, battery_level=log.battery_level, is_offline_sync=log.is_offline_sync,
+                altitude_m=log.altitude_m, battery_level=log.battery_level, temperature_c=log.temperature_c,
+                humidity_pct=log.humidity_pct, is_offline_sync=log.is_offline_sync,
                 recorded_at=log.recorded_at,
             )
         )

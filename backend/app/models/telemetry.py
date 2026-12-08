@@ -28,6 +28,9 @@ class TelemetryLog(Base):
     speed_kmh: Mapped[float | None] = mapped_column(Float)
     altitude_m: Mapped[float | None] = mapped_column(Float)
     battery_level: Mapped[int | None] = mapped_column(SmallInteger)
+    # Cold-chain sensor readings (optional; reefer trackers only).
+    temperature_c: Mapped[float | None] = mapped_column(Float)
+    humidity_pct: Mapped[float | None] = mapped_column(Float)
     # True when buffered on the device while out of coverage and uploaded later.
     is_offline_sync: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

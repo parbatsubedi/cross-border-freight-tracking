@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from geoalchemy2 import Geometry, WKBElement
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, CheckConstraint
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -17,6 +17,11 @@ if TYPE_CHECKING:
 
 class Shipment(TimestampMixin, Base):
     __tablename__ = "shipments"
+    __table_args__ = (
+        CheckConstraint(
+            "temp_min_c IS NULL OR temp_max_c IS NULL OR temp_min_c < temp_max_c", name="cold_chain_temp_range"
+        ),
+    )
 
     shipment_id: Mapped[uuid.UUID] = uuid_pk()
     importer_id: Mapped[uuid.UUID] = mapped_column(
@@ -49,6 +54,12 @@ class Shipment(TimestampMixin, Base):
         index=True,
     )
     predicted_eta: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    # Cold-chain monitoring (premium add-on): allowed ranges for container sensor readings.
+    cold_chain_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    temp_min_c: Mapped[float | None] = mapped_column(Float)
+    temp_max_c: Mapped[float | None] = mapped_column(Float)
+    humidity_max_pct: Mapped[float | None] = mapped_column(Float)
 
     importer: Mapped["Company"] = relationship(foreign_keys=[importer_id], lazy="raise")
     clearing_agent: Mapped["Company | None"] = relationship(foreign_keys=[clearing_agent_id], lazy="raise")

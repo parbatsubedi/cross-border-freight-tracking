@@ -25,7 +25,10 @@ docker compose exec backend alembic revision --autogenerate -m "short descriptio
    readable id (`0003`, `0004`, ...) and keep `down_revision` pointing at the previous one.
 2. Check: spatial tables use `op.create_geospatial_table` / `create_geospatial_index` (GeoAlchemy2 writer);
    nothing touches PostGIS `tiger`/`topology` tables (filtered in `env.py`).
-3. Add data migrations / CHECK-constraint changes by hand where autogenerate cannot.
+3. Add data migrations / CHECK-constraint changes by hand where autogenerate cannot. Adding an enum
+   value means dropping and recreating its CHECK constraint (see `0003_cold_chain_monitoring.py`).
+   Wrap already-final names in `op.f("ck_table_name")` for `drop_constraint`, otherwise the naming
+   convention is applied twice; `create_check_constraint("short_name", ...)` gets the convention applied.
 4. Verify round trip and drift:
 ```bash
 docker compose exec backend sh -c "alembic upgrade head && alembic downgrade -1 && alembic upgrade head && alembic check"

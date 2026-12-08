@@ -153,3 +153,23 @@ async def test_create_shipment_with_legs_and_validation(client, world):
     assert (await client.post("/shipments", json=body, headers=h)).status_code == 409
     body["tracking_code"] = "bad code"
     assert (await client.post("/shipments", json=body, headers=h)).status_code == 422
+
+
+async def test_cold_chain_shipment_and_excursion_alert(client, world, session):
+    owner_h = await _token(client, world["owner"])
+    sid = str(world["shipment"].shipment_id)
+    r = await client.patch(f"/shipments/{sid}", headers=owner_h,
+                           json={"cold_chain_enabled": True, "temp_min_c": 2, "temp_max_c": 8})
+    assert r.status_code == 200 and r.json()["cold_chain_enabled"] is True
+    bad = await client.patch(f"/shipments/{sid}", headers=owner_h, json={"temp_min_c": 9, "temp_max_c": 8})
+    assert bad.status_code == 422
+
+    driver_h = await _token(client, world["driver"])
+    t = datetime.now(timezone.utc) - timedelta(minutes=10)
+    r = await client.post("/telemetry", headers=driver_h, json={
+        "device_identifier": world["device"].device_identifier, "latitude": 28.16, "longitude": 85.345,
+        "recorded_at": t.isoformat(), "temperature_c": 11.5, "humidity_pct": 50})
+    assert r.status_code == 201, r.text
+    assert "TEMPERATURE_EXCURSION" in [a["event_type"] for a in r.json()["alerts"]]
+    track = (await client.get(f"/shipments/{sid}/track", headers=owner_h)).json()
+    assert track[-1]["temperature_c"] == 11.5

@@ -22,6 +22,8 @@ class TelemetryIn(BaseModel):
     door_open: bool | None = Field(
         default=None, description="Container ambient-light sensor: true when the door is open (tamper detection)."
     )
+    temperature_c: float | None = Field(default=None, ge=-50, le=80, description="Cold-chain container temperature.")
+    humidity_pct: float | None = Field(default=None, ge=0, le=100, description="Cold-chain relative humidity.")
     is_offline_sync: bool = False
 
     @field_validator("recorded_at")

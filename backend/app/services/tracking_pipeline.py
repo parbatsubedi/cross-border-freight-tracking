@@ -21,6 +21,7 @@ from app.repositories import shipments as shipment_repo
 from app.schemas.alert import AlertEventRead
 from app.schemas.telemetry import TelemetryIn, TelemetryResult
 from app.services.algorithms.anomaly_detector import AnomalyDetector
+from app.services.algorithms.cold_chain import ColdChainMonitor
 from app.services.algorithms.eta_predictor import estimate_avg_grade, get_eta_predictor, is_monsoon_season
 from app.services.algorithms.geofence_service import GeofenceService
 from app.services.algorithms.kalman_filter import GPSKalmanService
@@ -47,6 +48,7 @@ class TrackingPipeline:
         self.matcher = MapMatcher(redis)
         self.geofences = GeofenceService(session, redis)
         self.anomalies = AnomalyDetector(session, redis)
+        self.cold_chain = ColdChainMonitor(session, redis)
         self.eta = get_eta_predictor()
 
     async def _device(self, identifier: str) -> Device:
@@ -81,6 +83,8 @@ class TrackingPipeline:
             speed_kmh=filt.estimated_speed_kmh,
             altitude_m=filt.filtered_altitude_m if filt.filtered_altitude_m is not None else fix.altitude_m,
             battery_level=fix.battery_level,
+            temperature_c=fix.temperature_c,
+            humidity_pct=fix.humidity_pct,
             is_offline_sync=fix.is_offline_sync,
             recorded_at=fix.recorded_at,
         )
@@ -123,6 +127,12 @@ class TrackingPipeline:
                 route_offset_m=route_offset, door_open=fix.door_open, device_id=device.device_id,
             )
             events += anomaly.events
+
+            # 5b. Cold chain (premium add-on).
+            if shipment.cold_chain_enabled and (fix.temperature_c is not None or fix.humidity_pct is not None):
+                events += await self.cold_chain.evaluate(
+                    shipment, fix.temperature_c, fix.humidity_pct, fix.recorded_at, lat, lon, device.device_id
+                )
 
         # 6. Remaining distance & ETA.
         remaining = await self.geofences.remaining_distance(shipment, lat, lon)
