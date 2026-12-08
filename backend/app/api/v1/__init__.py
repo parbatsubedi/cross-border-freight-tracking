@@ -1,0 +1,9 @@
+"""Version 1 of the frontend-facing REST API, served as its own app at /api/v1 (docs: /api/v1/docs)."""
+
+from fastapi import APIRouter
+
+from app.api.v1 import alerts, auth, companies, devices, geofences, shipments, telemetry, users
+
+api_router = APIRouter()
+for module in (auth, shipments, telemetry, alerts, geofences, devices, companies, users):
+    api_router.include_router(module.router)

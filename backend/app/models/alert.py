@@ -14,6 +14,7 @@ from app.models.mixins import uuid_pk
 class AlertEvent(Base):
     __tablename__ = "alert_events"
     __table_args__ = (Index("ix_alert_events_shipment_occurred", "shipment_id", "occurred_at"),)
+    __mapper_args__ = {"eager_defaults": True}
 
     event_id: Mapped[uuid.UUID] = uuid_pk()
     shipment_id: Mapped[uuid.UUID] = mapped_column(

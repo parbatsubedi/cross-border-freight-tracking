@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     LONG_STOP_THRESHOLD_MINUTES: int = 120
     ROUTE_DEVIATION_THRESHOLD_M: float = 500.0
 
+    # Shared key that clip-on IoT trackers send as X-Device-Key (they cannot log in).
+    DEVICE_INGEST_KEY: str = "dev-device-ingest-key"
+
     # Comma-separated list of allowed CORS origins
     CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
 

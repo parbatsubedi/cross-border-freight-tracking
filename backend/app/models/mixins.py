@@ -16,6 +16,9 @@ def uuid_pk() -> Mapped[uuid.UUID]:
 
 
 class TimestampMixin:
+    # Fetch server-generated values (created_at/updated_at) via RETURNING, so async code never lazy-loads them.
+    __mapper_args__ = {"eager_defaults": True}
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

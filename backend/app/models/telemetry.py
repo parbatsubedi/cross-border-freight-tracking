@@ -13,6 +13,7 @@ class TelemetryLog(Base):
 
     __tablename__ = "telemetry_logs"
     __table_args__ = (Index("ix_telemetry_logs_device_recorded", "device_id", "recorded_at"),)
+    __mapper_args__ = {"eager_defaults": True}
 
     log_id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)
     device_id: Mapped[uuid.UUID] = mapped_column(

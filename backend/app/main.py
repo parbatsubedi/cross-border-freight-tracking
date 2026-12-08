@@ -6,8 +6,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
+from app.api.v1 import api_router
+from app.api.v1.openapi import DESCRIPTION, TAGS
 from app.core.config import settings
 from app.core.database import engine, redis_client
+from app.services.algorithms.map_matcher import close_http_client
 
 logger = logging.getLogger("freight")
 
@@ -16,17 +19,16 @@ logger = logging.getLogger("freight")
 async def lifespan(_: FastAPI):
     logger.info("Starting %s (%s)", settings.PROJECT_NAME, settings.ENVIRONMENT)
     yield
+    await close_http_client()
     await redis_client.aclose()
     await engine.dispose()
 
 
 app = FastAPI(
-    title=settings.PROJECT_NAME,
+    title=f"{settings.PROJECT_NAME} — System",
     version="0.1.0",
-    description=(
-        "Real-time cargo visibility for the Nepal-China trade corridor: "
-        "Chinese supplier hubs -> Rasuwagadhi/Tatopani dry ports -> Customs -> Kathmandu."
-    ),
+    description="Operational endpoints. The frontend API and its Swagger UI live at "
+    f"[{settings.API_V1_PREFIX}/docs]({settings.API_V1_PREFIX}/docs).",
     lifespan=lifespan,
 )
 
@@ -37,6 +39,18 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Frontend-facing API as its own application, so it gets a dedicated Swagger UI (/api/v1/docs),
+# ReDoc (/api/v1/redoc) and OpenAPI document (/api/v1/openapi.json) for client generation.
+api_v1 = FastAPI(
+    title=f"{settings.PROJECT_NAME} — Frontend API",
+    version="1.0.0",
+    description=DESCRIPTION,
+    openapi_tags=TAGS,
+    swagger_ui_parameters={"persistAuthorization": True, "displayRequestDuration": True, "filter": True},
+)
+api_v1.include_router(api_router)
+app.mount(settings.API_V1_PREFIX, api_v1)
 
 
 @app.get("/health", tags=["system"])
