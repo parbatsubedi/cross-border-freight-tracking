@@ -22,7 +22,7 @@ description: Build or extend the Next.js frontend (dashboard and driver mobile w
 | Screen | Endpoints |
 |---|---|
 | Dashboard | `GET /shipments?status=&q=`, `GET /alerts?since=` |
-| Live map | `GET /shipments/{id}/tracking` (poll 10–15 s until WebSockets exist), `GET /shipments/{id}/track`, `GET /shipments/{id}` (`planned_route`), `GET /geofences/geojson` |
+| Live map | `GET /shipments/{id}/tracking` + WebSocket `/ws/shipments/{id}?token=`, `GET /shipments/{id}/track`, `GET /shipments/{id}` (`planned_route`), `GET /geofences/geojson` |
 | Timeline | `GET /shipments/{id}/alerts` |
 | Driver app | `navigator.geolocation.watchPosition` → `POST /telemetry`; buffer in IndexedDB offline → `POST /telemetry/batch` with `is_offline_sync=true` |
 | Admin | `/companies`, `/users`, `/devices`, `/geofences` |

@@ -23,6 +23,15 @@ clearing agent `+9779800000002`, driver `+9779800000003`.
 | Driver app | `POST /telemetry` every 5–30 s, `POST /telemetry/batch` after regaining signal |
 | Admin | `/companies`, `/users`, `/devices`, `/geofences` |
 
+## Live updates (WebSocket)
+Not listed below because OpenAPI cannot describe WebSockets:
+* `ws://<host>/api/v1/ws/shipments/{shipment_id}?token=<jwt>` — every processed fix of one shipment
+  (same fields as the `POST /telemetry` response plus `"type": "position"`), for the live map.
+* `ws://<host>/api/v1/ws/alerts?token=<jwt>` — only messages that carry `alerts`, across all your shipments.
+
+The server sends `{"type":"subscribed"}` first and `{"type":"ping"}` every 25 s when idle.
+Close codes: `4401` invalid token, `4404` shipment not found / not visible.
+
 ## Conventions
 * Coordinates: WGS84. Point fields use `latitude`/`longitude`; geometries are GeoJSON (`[lon, lat]`).
 * Timestamps: ISO-8601 with timezone (UTC recommended).

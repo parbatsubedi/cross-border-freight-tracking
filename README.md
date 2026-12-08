@@ -41,7 +41,7 @@ backend/
     services/
       algorithms/      EKF, map matching, geofencing, geodesy, ETA, anomaly detection
       tracking_pipeline.py
-    ws/                WebSocket live tracking (planned)
+    ws/                WebSocket live tracking (Redis pub/sub relay)
   alembic/             async migrations
   scripts/             seed, model training, utilities
   tests/               pytest (real PostGIS + Redis)

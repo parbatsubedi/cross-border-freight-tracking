@@ -3,7 +3,9 @@
 from fastapi import APIRouter
 
 from app.api.v1 import alerts, auth, companies, devices, geofences, shipments, telemetry, users
+from app.ws import live
 
 api_router = APIRouter()
 for module in (auth, shipments, telemetry, alerts, geofences, devices, companies, users):
     api_router.include_router(module.router)
+api_router.include_router(live.router)

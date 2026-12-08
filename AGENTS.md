@@ -30,7 +30,7 @@ Algorithms (each maps to a thesis chapter, keep them documented and tested):
 - `backend/app/schemas` Pydantic v2 request/response models; `geo.py` converts WKB ⇄ GeoJSON/lat-lon.
 - `backend/app/repositories` reusable queries, incl. `scope_clause(user)` for row-level access.
 - `backend/app/api/v1` frontend REST API, mounted as its own app at `/api/v1` (Swagger: `/api/v1/docs`).
-- `backend/app/ws` reserved for WebSocket live tracking (pipeline already publishes to Redis `shipment:{id}:live`).
+- `backend/app/ws` WebSocket live tracking: relays Redis `shipment:{id}:live` pub/sub to browsers (`/api/v1/ws/...`, JWT via `?token=`).
 - `backend/alembic` async migrations (GeoAlchemy2 helpers). `backend/scripts` seed / training / utilities.
 - `backend/tests` pytest against the real PostGIS + Redis (transaction rolled back, Redis DB 15).
 - `frontend/` Next.js app (to be built).
