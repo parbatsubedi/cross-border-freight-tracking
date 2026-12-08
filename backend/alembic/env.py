@@ -2,6 +2,7 @@ import asyncio
 from logging.config import fileConfig
 
 from alembic import context
+from geoalchemy2 import alembic_helpers
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
@@ -23,6 +24,9 @@ POSTGIS_TABLES = {"spatial_ref_sys"}
 
 
 def include_object(obj, name, type_, reflected, compare_to):
+    # GeoAlchemy2 creates spatial (GIST) indexes itself; let its helper skip them in diffs.
+    if not alembic_helpers.include_object(obj, name, type_, reflected, compare_to):
+        return False
     if type_ == "table":
         if obj.schema in POSTGIS_SCHEMAS or name in POSTGIS_TABLES:
             return False
@@ -51,6 +55,9 @@ def run_migrations_offline() -> None:
         include_object=include_object,
         include_name=include_name,
         compare_type=True,
+        # Render geoalchemy2 types/ops (and spatial indexes) correctly in generated migrations.
+        process_revision_directives=alembic_helpers.writer,
+        render_item=alembic_helpers.render_item,
     )
     with context.begin_transaction():
         context.run_migrations()
@@ -63,6 +70,9 @@ def do_run_migrations(connection: Connection) -> None:
         include_object=include_object,
         include_name=include_name,
         compare_type=True,
+        # Render geoalchemy2 types/ops (and spatial indexes) correctly in generated migrations.
+        process_revision_directives=alembic_helpers.writer,
+        render_item=alembic_helpers.render_item,
     )
     with context.begin_transaction():
         context.run_migrations()
