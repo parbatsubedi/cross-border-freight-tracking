@@ -58,6 +58,6 @@ Ports: API `8000`, Postgres on host `5434` (5432/5433 are used by other local st
 5. Every endpoint has `summary`, `description`, `response_model` and documented error responses — the Swagger page is the frontend contract.
 6. Every feature ships with tests; `pytest -q` must pass before committing.
 7. One commit per feature, imperative subject line. **Never commit** AI-assistant/tooling files or attribution:
-   no `.claude/`, `CLAUDE.md`, no "Co-Authored-By"/"Generated with" lines naming an AI tool or vendor.
+   no AI-tool directories or instruction files, and no "Co-Authored-By"/"Generated with" lines naming an AI tool or vendor.
    `AGENTS.md` and `skills/` are the only agent-guidance files that belong in the repo.
 8. Never commit secrets, `.env`, generated ML artifacts (`backend/ml_models/*.json|*.joblib`) or `docs/*.pdf`.

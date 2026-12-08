@@ -10,7 +10,7 @@ Remote: `git@github.com:parbatsubedi/cross-border-freight-tracking.git` (branch 
 1. Run `docker compose exec backend pytest -q` — must pass.
 2. `git status` and review `git diff`. Stage files explicitly (`git add <paths>`), never `git add -A` blindly.
 3. Make sure nothing forbidden is staged:
-   - no `.claude/`, `CLAUDE.md`, `CLAUDE.local.md` or other assistant/tool state;
+   - no AI-assistant directories, instruction files or other tool state (they are git-ignored);
    - no `.env`, credentials, `backend/ml_models/*.json|*.joblib`, `docs/*.pdf`.
    `AGENTS.md` and `skills/` are allowed and should be updated when conventions change.
 4. One commit per feature. Subject: imperative, ≤ 72 chars (e.g. `Add WebSocket live tracking`).
