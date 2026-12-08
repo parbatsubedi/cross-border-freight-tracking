@@ -2,7 +2,7 @@ from collections.abc import AsyncGenerator
 
 from redis.asyncio import Redis
 from sqlalchemy import MetaData
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncAttrs, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
 from app.core.config import settings
@@ -17,7 +17,9 @@ NAMING_CONVENTION = {
 }
 
 
-class Base(DeclarativeBase):
+class Base(AsyncAttrs, DeclarativeBase):
+    """Declarative base. ``AsyncAttrs`` enables ``await obj.awaitable_attrs.<relationship>``."""
+
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 

@@ -31,6 +31,18 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
 
+    # OSRM (HMM map matching). Unreachable -> graceful fallback to EKF output.
+    OSRM_BASE_URL: str = "http://osrm:5000"
+    OSRM_TIMEOUT_SECONDS: float = 2.0
+    OSRM_RETRY_COOLDOWN_SECONDS: int = 60
+
+    # Machine-learning artifacts (XGBoost ETA, Isolation Forest)
+    ML_MODEL_DIR: str = "ml_models"
+
+    # Anomaly detection thresholds
+    LONG_STOP_THRESHOLD_MINUTES: int = 120
+    ROUTE_DEVIATION_THRESHOLD_M: float = 500.0
+
     # Comma-separated list of allowed CORS origins
     CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
 
