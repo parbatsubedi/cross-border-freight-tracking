@@ -56,9 +56,8 @@ async def test_history_dataset_from_delivered_shipment(session, corridor_shipmen
     corridor_shipment.status = ShipmentStatus.DELIVERED
     await session.flush()
 
-    X, y = await build_history_dataset(session)
-    rows = [i for i in range(len(y)) if y[i] in (300.0, 240.0, 180.0)]
-    assert len(rows) >= 3
+    X, y = await build_history_dataset(session, {corridor_shipment.shipment_id})
+    assert sorted(y) == [180.0, 240.0, 300.0]
     first = X[list(y).index(300.0)]
     assert first[4] == 1.0 and first[3] == 1.0  # customs pending at departure, July = monsoon
     assert first[0] > X[list(y).index(180.0)][0]  # remaining distance shrinks along the trip

@@ -126,7 +126,7 @@ HISTORY_SQL = text(
         SELECT shipment_id, max(occurred_at) AS exit_at
         FROM alert_events WHERE event_type = 'EXIT_CUSTOMS' GROUP BY shipment_id
     ), fixes AS (
-        SELECT t.recorded_at, t.speed_kmh, t.altitude_m, a.arrived_at, ce.exit_at, s.planned_route AS route,
+        SELECT s.shipment_id, t.recorded_at, t.speed_kmh, t.altitude_m, a.arrived_at, ce.exit_at, s.planned_route AS route,
                COALESCE(t.filtered_location, t.raw_location) AS pt
         FROM telemetry_logs t
         JOIN shipment_legs l ON l.device_id = t.device_id AND l.started_at IS NOT NULL
@@ -136,7 +136,7 @@ HISTORY_SQL = text(
         LEFT JOIN customs_exit ce ON ce.shipment_id = s.shipment_id
         WHERE t.recorded_at < a.arrived_at AND s.planned_route IS NOT NULL
     )
-    SELECT recorded_at, COALESCE(speed_kmh, 0) AS speed_kmh, altitude_m, arrived_at, exit_at,
+    SELECT shipment_id, recorded_at, COALESCE(speed_kmh, 0) AS speed_kmh, altitude_m, arrived_at, exit_at,
            (ST_Length(ST_LineSubstring(route, ST_LineLocatePoint(route, pt), 1.0)::geography)
             + ST_DistanceSphere(pt, ST_ClosestPoint(route, pt))) / 1000.0 AS remaining_km
     FROM fixes
@@ -144,9 +144,13 @@ HISTORY_SQL = text(
 )
 
 
-async def build_history_dataset(session: AsyncSession) -> tuple[np.ndarray, np.ndarray]:
+async def build_history_dataset(
+    session: AsyncSession, shipment_ids: set | None = None
+) -> tuple[np.ndarray, np.ndarray]:
     """Labelled samples from delivered shipments: features at each fix, target = minutes to arrival."""
     rows = (await session.execute(HISTORY_SQL)).all()
+    if shipment_ids is not None:
+        rows = [r for r in rows if r.shipment_id in shipment_ids]
     X, y = [], []
     for r in rows:
         pending = r.exit_at is not None and r.recorded_at < r.exit_at

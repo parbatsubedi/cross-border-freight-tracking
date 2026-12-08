@@ -19,8 +19,23 @@ docker compose exec backend python -m scripts.seed_data      # idempotent; also 
 docker compose exec backend python -m scripts.train_models   # writes backend/ml_models/* (git-ignored)
 ```
 Seed logins (password `Freight@2026`): admin `+9779800000000`, SME owner `+9779800000001`,
-agent `+9779800000002`, driver `+9779800000003`. Device `TEST-PHONE-01`, shipment `NPL-CN-2026`.
+agent `+9779800000002`, drivers `+9779800000003` (NPL-CN-2026, device `TEST-PHONE-01`) and
+`+9779800000004` (cold-chain NPL-CN-3051, device `TEST-REEFER-02`).
 Models are also trained automatically on first use if missing.
+
+## Simulate trips (demo data)
+```bash
+docker compose exec backend python -m scripts.simulate_trip live NPL-CN-2026 --speedup 30   # live, watch the map
+docker compose exec backend python -m scripts.simulate_trip live NPL-CN-3051                 # cold-chain reefer, Araniko corridor
+docker compose exec backend python -m scripts.simulate_trip history --seed 4                 # past delivered trip (analytics/ETA history)
+docker compose exec backend python -m scripts.train_models --with-history
+```
+Live mode posts through `/api/v1/telemetry` with `X-Device-Key`, so WebSocket clients see it.
+Re-run `seed_data` to reset NPL-CN-2026 / NPL-CN-3051 afterwards.
+
+## Optional OSRM
+`./scripts/prepare_osrm.sh` (downloads/clips OSM data), then `docker compose --profile osrm up -d osrm`
+and re-seed so planned routes follow real roads. Without it, map matching falls back to the EKF output.
 
 ## Tests
 ```bash
@@ -46,4 +61,4 @@ Swagger UI: http://localhost:8000/api/v1/docs
 
 ## Gotchas
 - Host port 5432/5433 are taken by other local stacks; Postgres is published on `5434`.
-- OSRM is not part of the stack; map matching falls back to EKF output and sets a 60 s cooldown key `osrm:unavailable`.
+- OSRM is an optional compose profile; when it is down, map matching falls back to EKF output and sets a 60 s cooldown key `osrm:unavailable`.

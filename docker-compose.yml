@@ -63,6 +63,17 @@ services:
       redis:
         condition: service_healthy
 
+  # Optional HMM map matching / routing. Prepare data first: ./scripts/prepare_osrm.sh
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    profiles: ["osrm"]
+    restart: unless-stopped
+    command: osrm-routed --algorithm mld --max-matching-size 500 /data/region.osrm
+    ports:
+      - "${OSRM_HOST_PORT:-5001}:5000"
+    volumes:
+      - ./osrm-data:/data:ro
+
 volumes:
   postgres_data:
   redis_data:
