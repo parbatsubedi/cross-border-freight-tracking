@@ -17,7 +17,8 @@ clearing agent `+9779800000002`, driver `+9779800000003`.
 ## Typical frontend flows
 | Screen | Calls |
 |---|---|
-| Dashboard | `GET /shipments`, `GET /alerts?since=…` |
+| Dashboard | `GET /analytics/summary`, `GET /shipments`, `GET /alerts?since=…` |
+| Analytics | `GET /analytics/stop-hotspots`, `GET /analytics/customs-dwell` |
 | Live map | `GET /shipments/{id}/tracking` (poll), `GET /shipments/{id}/track`, `GET /geofences/geojson` |
 | Shipment timeline | `GET /shipments/{id}/alerts` |
 | Driver app | `GET /driver/assignments`, then `POST /telemetry` every 5–30 s, `POST /telemetry/batch` after regaining signal |
@@ -45,6 +46,7 @@ TAGS = [
     {"name": "Telemetry (driver app & IoT)", "description": "GPS ingestion running the EKF → map matching → geofencing → anomaly → ETA pipeline."},
     {"name": "Driver app", "description": "What the logged-in driver is assigned to (shipment, leg, device)."},
     {"name": "Alerts", "description": "Milestone and anomaly alert feed."},
+    {"name": "Analytics", "description": "Dashboard KPIs, DBSCAN stop hotspots and customs dwell statistics."},
     {"name": "Geofences", "description": "Dry ports, customs yards, destinations and rest areas (GeoJSON polygons)."},
     {"name": "Devices", "description": "Clip-on IoT trackers and driver phones."},
     {"name": "Companies", "description": "Importers, exporters, forwarders and clearing agents."},

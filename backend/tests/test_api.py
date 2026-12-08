@@ -209,3 +209,28 @@ async def test_device_scope_and_assignment_rules(client, world, session):
     sid = world["shipment"].shipment_id
     r = await client.post(f"/shipments/{sid}/legs", headers=owner_h, json={"leg_sequence": 3, "device_id": foreign_device})
     assert r.status_code == 403
+
+
+async def test_analytics_endpoints(client, world):
+    driver_h = await _token(client, world["driver"])
+    t0 = datetime.now(timezone.utc) - timedelta(hours=3)
+    pts = [(OUTSIDE, 0)] + [(DHUNCHE_YARD, 5 + i) for i in range(6)] + [(OUTSIDE, 120 + i) for i in range(4)]
+    for (lat, lon), m in pts:
+        r = await client.post("/telemetry", headers=driver_h, json={
+            "device_identifier": world["device"].device_identifier, "latitude": lat, "longitude": lon,
+            "recorded_at": (t0 + timedelta(minutes=m)).isoformat(), "speed_kmh": 0, "accuracy_m": 10})
+        assert r.status_code == 201
+
+    owner_h = await _token(client, world["owner"])
+    s = (await client.get("/analytics/summary", headers=owner_h)).json()
+    assert s["shipments_by_status"]["IN_TRANSIT"] >= 1 and s["alerts_last_24h"].get("ENTER_PORT", 0) >= 1
+
+    dwell = (await client.get("/analytics/customs-dwell", headers=owner_h)).json()
+    yard = [d for d in dwell if d["geofence_name"].startswith("Test Yard")]
+    assert yard and yard[0]["completed_visits"] == 1 and 1.5 < yard[0]["mean_hours"] < 2.5
+
+    hs = (await client.get("/analytics/stop-hotspots", headers=owner_h, params={"min_samples": 3})).json()
+    assert hs["points_analysed"] >= 3
+    assert any(h["sanctioned"] and h["geofence_name"].startswith("Test Yard") for h in hs["hotspots"])
+
+    assert (await client.get("/analytics/summary", headers=driver_h)).status_code == 403

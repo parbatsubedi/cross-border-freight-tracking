@@ -19,6 +19,8 @@ Algorithms (each maps to a thesis chapter, keep them documented and tested):
 | Distances | Haversine, Vincenty, `ST_DistanceSphere` | `.../geodesy.py` |
 | ETA | XGBoost regressor (synthetic corridor data) | `.../eta_predictor.py` |
 | Security | Rules + Isolation Forest | `.../anomaly_detector.py` |
+| Cold chain | Excursion detection with hysteresis | `.../cold_chain.py` |
+| Bottlenecks | DBSCAN stop hotspots (haversine) | `.../stop_clustering.py` |
 
 `backend/app/services/tracking_pipeline.py` chains them for every telemetry fix.
 
@@ -41,6 +43,7 @@ Algorithms (each maps to a thesis chapter, keep them documented and tested):
 docker compose up -d --build                                   # start stack (migrations run automatically)
 docker compose exec backend python -m scripts.seed_data        # idempotent demo data
 docker compose exec backend python -m scripts.train_models     # XGBoost ETA + Isolation Forest artifacts
+docker compose exec backend python -m scripts.train_models --with-history   # + delivered trips from the DB
 docker compose exec backend pytest -q                          # full test suite (must stay green)
 docker compose exec backend alembic revision --autogenerate -m "..."   # new migration
 docker compose exec backend alembic upgrade head

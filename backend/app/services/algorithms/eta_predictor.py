@@ -18,6 +18,11 @@ Features (order matters, see ``FEATURES``)
 
 Training data
 -------------
+Real history: every fix of a delivered shipment (one with an ``ARRIVED_DESTINATION``
+milestone) becomes a labelled sample — features as at that moment, target = minutes until
+arrival (``build_history_dataset``). ``train_and_save(history=...)`` mixes these real samples,
+up-weighted, into the synthetic set and reports their own hold-out error.
+
 Until enough real trips are logged, a synthetic generator encodes corridor knowledge:
 grade- and monsoon-dependent free-flow speed, a short-horizon momentum term from the
 current speed, driver rest breaks, log-normal customs delays (median 5 h), and a
@@ -38,6 +43,8 @@ from pathlib import Path
 
 import numpy as np
 import xgboost as xgb
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 
@@ -110,8 +117,67 @@ def _naive_eta(X: np.ndarray) -> np.ndarray:
     return X[:, 0] / speed * 60.0
 
 
-def train_and_save(model_dir: str | Path | None = None, n_samples: int = 20_000, seed: int = 42) -> dict:
-    """Train on synthetic data, evaluate on a 20 % hold-out, save model + metrics. Returns metrics."""
+HISTORY_SQL = text(
+    """
+    WITH arrivals AS (
+        SELECT shipment_id, min(occurred_at) AS arrived_at
+        FROM alert_events WHERE event_type = 'ARRIVED_DESTINATION' GROUP BY shipment_id
+    ), customs_exit AS (
+        SELECT shipment_id, max(occurred_at) AS exit_at
+        FROM alert_events WHERE event_type = 'EXIT_CUSTOMS' GROUP BY shipment_id
+    ), fixes AS (
+        SELECT t.recorded_at, t.speed_kmh, t.altitude_m, a.arrived_at, ce.exit_at, s.planned_route AS route,
+               COALESCE(t.filtered_location, t.raw_location) AS pt
+        FROM telemetry_logs t
+        JOIN shipment_legs l ON l.device_id = t.device_id AND l.started_at IS NOT NULL
+             AND t.recorded_at >= l.started_at AND (l.ended_at IS NULL OR t.recorded_at <= l.ended_at)
+        JOIN shipments s ON s.shipment_id = l.shipment_id
+        JOIN arrivals a ON a.shipment_id = s.shipment_id
+        LEFT JOIN customs_exit ce ON ce.shipment_id = s.shipment_id
+        WHERE t.recorded_at < a.arrived_at AND s.planned_route IS NOT NULL
+    )
+    SELECT recorded_at, COALESCE(speed_kmh, 0) AS speed_kmh, altitude_m, arrived_at, exit_at,
+           (ST_Length(ST_LineSubstring(route, ST_LineLocatePoint(route, pt), 1.0)::geography)
+            + ST_DistanceSphere(pt, ST_ClosestPoint(route, pt))) / 1000.0 AS remaining_km
+    FROM fixes
+    """
+)
+
+
+async def build_history_dataset(session: AsyncSession) -> tuple[np.ndarray, np.ndarray]:
+    """Labelled samples from delivered shipments: features at each fix, target = minutes to arrival."""
+    rows = (await session.execute(HISTORY_SQL)).all()
+    X, y = [], []
+    for r in rows:
+        pending = r.exit_at is not None and r.recorded_at < r.exit_at
+        X.append([
+            float(r.remaining_km),
+            float(r.speed_kmh),
+            estimate_avg_grade(r.altitude_m, float(r.remaining_km)),
+            float(is_monsoon_season(r.recorded_at)),
+            float(pending),
+        ])
+        y.append((r.arrived_at - r.recorded_at).total_seconds() / 60.0)
+    return np.array(X, dtype=float).reshape(-1, len(FEATURES)), np.array(y, dtype=float)
+
+
+def _errors(pred: np.ndarray, y: np.ndarray) -> dict:
+    err = pred - y
+    return {
+        "mae_minutes": float(np.mean(np.abs(err))),
+        "rmse_minutes": float(np.sqrt(np.mean(err**2))),
+        "r2": float(1 - np.sum(err**2) / max(np.sum((y - y.mean()) ** 2), 1e-9)),
+    }
+
+
+def train_and_save(
+    model_dir: str | Path | None = None,
+    n_samples: int = 20_000,
+    seed: int = 42,
+    history: tuple[np.ndarray, np.ndarray] | None = None,
+    history_weight: float = 5.0,
+) -> dict:
+    """Train on synthetic data (+ optional real history), evaluate on hold-outs, save model + metrics."""
     out = Path(model_dir or settings.ML_MODEL_DIR)
     out.mkdir(parents=True, exist_ok=True)
     X, y = generate_synthetic_dataset(n_samples, seed)
@@ -119,6 +185,20 @@ def train_and_save(model_dir: str | Path | None = None, n_samples: int = 20_000,
     idx = rng.permutation(len(y))
     split = int(0.8 * len(y))
     tr, te = idx[:split], idx[split:]
+
+    X_train, y_train, w_train = X[tr], y[tr], np.ones(len(tr))
+    hist_test = None
+    n_hist = 0 if history is None else len(history[1])
+    if n_hist:
+        hX, hy = history
+        hidx = rng.permutation(n_hist)
+        hsplit = int(0.8 * n_hist) if n_hist >= 20 else n_hist
+        htr, hte = hidx[:hsplit], hidx[hsplit:]
+        X_train = np.vstack([X_train, hX[htr]])
+        y_train = np.concatenate([y_train, hy[htr]])
+        w_train = np.concatenate([w_train, np.full(len(htr), history_weight)])
+        if len(hte):
+            hist_test = (hX[hte], hy[hte])
 
     model = xgb.XGBRegressor(
         n_estimators=400,
@@ -131,22 +211,24 @@ def train_and_save(model_dir: str | Path | None = None, n_samples: int = 20_000,
         random_state=seed,
         n_jobs=2,
     )
-    model.fit(X[tr], y[tr], eval_set=[(X[te], y[te])], verbose=False)
+    model.fit(X_train, y_train, sample_weight=w_train, verbose=False)
 
-    pred = model.predict(X[te])
-    naive = _naive_eta(X[te])
-    err = pred - y[te]
     metrics = {
         "trained_at": datetime.now(timezone.utc).isoformat(),
-        "n_train": int(len(tr)),
+        "n_train": int(len(y_train)),
         "n_test": int(len(te)),
+        "n_history": int(n_hist),
         "features": FEATURES,
-        "mae_minutes": float(np.mean(np.abs(err))),
-        "rmse_minutes": float(np.sqrt(np.mean(err**2))),
-        "r2": float(1 - np.sum(err**2) / np.sum((y[te] - y[te].mean()) ** 2)),
-        "baseline_linear_mae_minutes": float(np.mean(np.abs(naive - y[te]))),
+        **_errors(model.predict(X[te]), y[te]),
+        "baseline_linear_mae_minutes": float(np.mean(np.abs(_naive_eta(X[te]) - y[te]))),
         "feature_importance": {f: float(v) for f, v in zip(FEATURES, model.feature_importances_)},
     }
+    if hist_test is not None:
+        metrics["history_holdout"] = {
+            **_errors(model.predict(hist_test[0]), hist_test[1]),
+            "baseline_linear_mae_minutes": float(np.mean(np.abs(_naive_eta(hist_test[0]) - hist_test[1]))),
+            "n": int(len(hist_test[1])),
+        }
     model.save_model(out / MODEL_FILENAME)
     (out / METRICS_FILENAME).write_text(json.dumps(metrics, indent=2))
     logger.info("ETA model trained: MAE %.1f min (baseline %.1f)", metrics["mae_minutes"], metrics["baseline_linear_mae_minutes"])
