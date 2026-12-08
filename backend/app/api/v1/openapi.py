@@ -20,7 +20,7 @@ clearing agent `+9779800000002`, driver `+9779800000003`.
 | Dashboard | `GET /shipments`, `GET /alerts?since=…` |
 | Live map | `GET /shipments/{id}/tracking` (poll), `GET /shipments/{id}/track`, `GET /geofences/geojson` |
 | Shipment timeline | `GET /shipments/{id}/alerts` |
-| Driver app | `POST /telemetry` every 5–30 s, `POST /telemetry/batch` after regaining signal |
+| Driver app | `GET /driver/assignments`, then `POST /telemetry` every 5–30 s, `POST /telemetry/batch` after regaining signal |
 | Admin | `/companies`, `/users`, `/devices`, `/geofences` |
 
 ## Live updates (WebSocket)
@@ -43,6 +43,7 @@ TAGS = [
     {"name": "Auth", "description": "Login and own profile (language preference)."},
     {"name": "Shipments", "description": "Shipments, legs, live tracking, track history, timeline and ETA."},
     {"name": "Telemetry (driver app & IoT)", "description": "GPS ingestion running the EKF → map matching → geofencing → anomaly → ETA pipeline."},
+    {"name": "Driver app", "description": "What the logged-in driver is assigned to (shipment, leg, device)."},
     {"name": "Alerts", "description": "Milestone and anomaly alert feed."},
     {"name": "Geofences", "description": "Dry ports, customs yards, destinations and rest areas (GeoJSON polygons)."},
     {"name": "Devices", "description": "Clip-on IoT trackers and driver phones."},

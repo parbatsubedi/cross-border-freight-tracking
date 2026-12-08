@@ -122,7 +122,7 @@ async def seed() -> None:
 
         device = await upsert(
             session, Device, {"device_identifier": "TEST-PHONE-01"},
-            {"device_type": DeviceType.MOBILE_APP, "is_active": True},
+            {"device_type": DeviceType.MOBILE_APP, "is_active": True, "company_id": importer.company_id},
         )
 
         shipment = await upsert(

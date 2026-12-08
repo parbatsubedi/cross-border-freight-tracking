@@ -17,17 +17,22 @@ class DeviceCreate(BaseModel):
     )
     device_type: DeviceType
     is_active: bool = True
+    company_id: uuid.UUID | None = Field(
+        default=None, description="Owner company. Ignored for non-admins (always their own company)."
+    )
 
 
 class DeviceUpdate(BaseModel):
     is_active: bool | None = None
     device_type: DeviceType | None = None
+    company_id: uuid.UUID | None = Field(default=None, description="Admins only: transfer ownership.")
 
 
 class DeviceRead(ORMModel):
     device_id: uuid.UUID
     device_identifier: str
     device_type: DeviceType
+    company_id: uuid.UUID | None
     is_active: bool
     last_seen_at: datetime | None
     created_at: datetime

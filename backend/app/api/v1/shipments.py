@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from app.api.deps import (
     AUTH_ERRORS, NOT_FOUND, CurrentUser, DbSession, RedisClient, commit_or_conflict, not_found, require_roles,
 )
-from app.models import AlertEvent, AlertEventType, Company, CompanyType, Shipment, ShipmentLeg, ShipmentStatus, User, UserRole
+from app.models import AlertEvent, AlertEventType, Company, CompanyType, Device, Shipment, ShipmentLeg, ShipmentStatus, User, UserRole
 from app.repositories import shipments as repo
 from app.schemas.alert import AlertEventRead
 from app.schemas.common import Page
@@ -22,6 +22,16 @@ router = APIRouter(prefix="/shipments", tags=["Shipments"], responses=AUTH_ERROR
 editors = Depends(require_roles(UserRole.ADMIN, UserRole.SME_OWNER, UserRole.AGENT))
 
 GEOMETRY_FIELDS = {"origin_location", "destination_location", "planned_route"}
+
+
+async def _check_devices(db, user: User, company_ids: set, device_ids: list) -> None:
+    """Non-admins may only assign devices owned by the shipment's importer or clearing agent."""
+    for device_id in {d for d in device_ids if d is not None}:
+        device = await db.get(Device, device_id)
+        if device is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Device {device_id} does not exist")
+        if user.role != UserRole.ADMIN and device.company_id not in company_ids:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, f"Device {device.device_identifier} is not owned by a company on this shipment")
 
 
 async def _get_or_404(db, user: User, shipment_id: uuid.UUID) -> Shipment:
@@ -87,6 +97,7 @@ async def create_shipment(body: ShipmentCreate, user: CurrentUser, db: DbSession
     if body.clearing_agent_id and await db.get(Company, body.clearing_agent_id) is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "clearing_agent_id does not exist")
 
+    await _check_devices(db, user, {body.importer_id, body.clearing_agent_id} - {None}, [leg.device_id for leg in body.legs])
     data = _apply_geometry(body.model_dump(exclude={"legs"}), body)
     shipment = Shipment(**data, legs=[ShipmentLeg(**leg.model_dump()) for leg in body.legs])
     db.add(shipment)
@@ -152,7 +163,8 @@ async def update_shipment(shipment_id: uuid.UUID, body: ShipmentUpdate, user: Cu
     responses={**NOT_FOUND, 409: {"description": "Leg sequence already exists or device unknown"}},
 )
 async def add_leg(shipment_id: uuid.UUID, body: ShipmentLegCreate, user: CurrentUser, db: DbSession) -> ShipmentLeg:
-    await _get_or_404(db, user, shipment_id)
+    shipment = await _get_or_404(db, user, shipment_id)
+    await _check_devices(db, user, {shipment.importer_id, shipment.clearing_agent_id} - {None}, [body.device_id])
     leg = ShipmentLeg(shipment_id=shipment_id, **body.model_dump())
     db.add(leg)
     await commit_or_conflict(db, "Leg sequence already exists for this shipment, or device does not exist")
@@ -170,10 +182,12 @@ async def add_leg(shipment_id: uuid.UUID, body: ShipmentLegCreate, user: Current
 async def update_leg(
     shipment_id: uuid.UUID, leg_id: uuid.UUID, body: ShipmentLegUpdate, user: CurrentUser, db: DbSession
 ) -> ShipmentLeg:
-    await _get_or_404(db, user, shipment_id)
+    shipment = await _get_or_404(db, user, shipment_id)
     leg = await db.get(ShipmentLeg, leg_id)
     if leg is None or leg.shipment_id != shipment_id:
         raise not_found("Leg")
+    if body.device_id is not None:
+        await _check_devices(db, user, {shipment.importer_id, shipment.clearing_agent_id} - {None}, [body.device_id])
     for k, v in body.model_dump(exclude_unset=True).items():
         setattr(leg, k, v)
     if leg.started_at and leg.ended_at and leg.ended_at < leg.started_at:

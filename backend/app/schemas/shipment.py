@@ -164,3 +164,11 @@ class EtaResponse(BaseModel):
     predicted_eta: datetime
     remaining_distance_km: float
     features: dict[str, float]
+
+
+class DriverAssignment(BaseModel):
+    """An active leg the logged-in driver is driving, with the device the app must report as."""
+
+    shipment: ShipmentRead
+    leg: ShipmentLegRead
+    device_identifier: str | None

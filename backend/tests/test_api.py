@@ -44,7 +44,8 @@ async def world(session, corridor_shipment):
     await session.flush()
     outsider = User(full_name="Outsider", phone_number=phone(3), password_hash=hash_password(PASSWORD),
                     role=UserRole.SME_OWNER, company_id=other_co.company_id)
-    device = Device(device_identifier=f"TEST-{tag}", device_type=DeviceType.MOBILE_APP)
+    device = Device(device_identifier=f"TEST-{tag}", device_type=DeviceType.MOBILE_APP,
+                    company_id=corridor_shipment.importer_id)
     session.add_all([outsider, device])
     await session.flush()
     session.add(ShipmentLeg(shipment_id=corridor_shipment.shipment_id, leg_sequence=2, device_id=device.device_id,
@@ -173,3 +174,38 @@ async def test_cold_chain_shipment_and_excursion_alert(client, world, session):
     assert "TEMPERATURE_EXCURSION" in [a["event_type"] for a in r.json()["alerts"]]
     track = (await client.get(f"/shipments/{sid}/track", headers=owner_h)).json()
     assert track[-1]["temperature_c"] == 11.5
+
+
+async def test_driver_assignments_and_device_binding(client, world, session):
+    driver_h = await _token(client, world["driver"])
+    r = await client.get("/driver/assignments", headers=driver_h)
+    assert r.status_code == 200
+    [a] = [x for x in r.json() if x["shipment"]["shipment_id"] == str(world["shipment"].shipment_id)]
+    assert a["device_identifier"] == world["device"].device_identifier and a["leg"]["leg_sequence"] == 2
+
+    # Another driver may not report for this device.
+    other = User(full_name="Other driver", phone_number="+9779811111111", password_hash=hash_password(PASSWORD),
+                 role=UserRole.DRIVER)
+    session.add(other)
+    await session.flush()
+    r = await client.post("/telemetry", headers=await _token(client, other), json={
+        "device_identifier": world["device"].device_identifier, "latitude": 28.13, "longitude": 85.31,
+        "recorded_at": datetime.now(timezone.utc).isoformat()})
+    assert r.status_code == 403
+
+
+async def test_device_scope_and_assignment_rules(client, world, session):
+    outsider_h = await _token(client, world["outsider"])
+    items = (await client.get("/devices", headers=outsider_h)).json()["items"]
+    assert world["device"].device_identifier not in [d["device_identifier"] for d in items]
+    assert (await client.get(f"/devices/{world['device'].device_id}", headers=outsider_h)).status_code == 404
+
+    r = await client.post("/devices", headers=outsider_h, json={"device_identifier": f"OUT-{uuid.uuid4().hex[:6]}",
+                                                                  "device_type": "IOT_TRACKER"})
+    assert r.status_code == 201 and r.json()["company_id"] == str(world["outsider"].company_id)
+    foreign_device = r.json()["device_id"]
+
+    owner_h = await _token(client, world["owner"])
+    sid = world["shipment"].shipment_id
+    r = await client.post(f"/shipments/{sid}/legs", headers=owner_h, json={"leg_sequence": 3, "device_id": foreign_device})
+    assert r.status_code == 403

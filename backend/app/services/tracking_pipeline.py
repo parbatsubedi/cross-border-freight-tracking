@@ -16,7 +16,7 @@ from shapely.geometry import Point
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import AlertEvent, Device, ShipmentStatus, TelemetryLog
+from app.models import AlertEvent, Device, ShipmentStatus, TelemetryLog, User
 from app.repositories import shipments as shipment_repo
 from app.schemas.alert import AlertEventRead
 from app.schemas.telemetry import TelemetryIn, TelemetryResult
@@ -40,6 +40,10 @@ class DeviceInactiveError(Exception):
     pass
 
 
+class DeviceNotAssignedError(Exception):
+    """A driver reported for a device that is not on a leg they are driving at that time."""
+
+
 class TrackingPipeline:
     def __init__(self, session: AsyncSession, redis: Redis) -> None:
         self.session = session
@@ -59,8 +63,13 @@ class TrackingPipeline:
             raise DeviceInactiveError(identifier)
         return device
 
-    async def ingest(self, fix: TelemetryIn) -> TelemetryResult:
+    async def ingest(self, fix: TelemetryIn, driver: User | None = None) -> TelemetryResult:
+        """Process one fix. ``driver``: when set, the device must be on a leg this driver is driving."""
         device = await self._device(fix.device_identifier)
+        if driver is not None:
+            assignment = await shipment_repo.active_shipment_for_device(self.session, device.device_id, fix.recorded_at)
+            if assignment is None or assignment[1].driver_phone != driver.phone_number:
+                raise DeviceNotAssignedError(fix.device_identifier)
         if device.last_seen_at is None or fix.recorded_at > device.last_seen_at:
             device.last_seen_at = fix.recorded_at
 
