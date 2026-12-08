@@ -1,0 +1,22 @@
+.env
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+node_modules/
+.next/
+*.log
+backend/ml_models/*.json
+
+# Generated ML artifacts (re-created by scripts/train_models.py or on first use)
+backend/ml_models/*.joblib
+
+# Local assistant/tooling state (never committed)
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+
+# Source documents kept local
+docs/*.pdf
