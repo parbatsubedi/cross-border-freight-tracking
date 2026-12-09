@@ -4,60 +4,14 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 import httpx
-import pytest
 
 from app.core.config import settings
-from app.core.database import get_db, get_redis
 from app.core.security import hash_password
-from app.main import api_v1, app
-from app.models import Company, CompanyType, Device, DeviceType, ShipmentLeg, User, UserRole
+from app.main import app
+from app.models import User, UserRole
 
-PASSWORD = "Test@12345"
-DHUNCHE_YARD = (28.1110, 85.2970)
-OUTSIDE = (28.1300, 85.3100)
-
-
-@pytest.fixture
-async def client(session, redis):
-    async def _db():
-        yield session
-
-    async def _redis():
-        return redis
-
-    api_v1.dependency_overrides[get_db] = _db
-    api_v1.dependency_overrides[get_redis] = _redis
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test/api/v1") as c:
-        yield c
-    api_v1.dependency_overrides.clear()
-
-
-@pytest.fixture
-async def world(session, corridor_shipment):
-    tag = uuid.uuid4().hex[:6]
-    phone = lambda n: f"+97798{int(tag, 16) % 10**6:06d}{n}"  # noqa: E731
-    owner = User(full_name="Owner", phone_number=phone(1), password_hash=hash_password(PASSWORD),
-                 role=UserRole.SME_OWNER, company_id=corridor_shipment.importer_id)
-    driver = User(full_name="Driver", phone_number=phone(2), password_hash=hash_password(PASSWORD), role=UserRole.DRIVER)
-    other_co = Company(name=f"Other {tag}", pan_vat_no=str(uuid.uuid4().int)[:9], company_type=CompanyType.IMPORTER)
-    session.add_all([owner, driver, other_co])
-    await session.flush()
-    outsider = User(full_name="Outsider", phone_number=phone(3), password_hash=hash_password(PASSWORD),
-                    role=UserRole.SME_OWNER, company_id=other_co.company_id)
-    device = Device(device_identifier=f"TEST-{tag}", device_type=DeviceType.MOBILE_APP,
-                    company_id=corridor_shipment.importer_id)
-    session.add_all([outsider, device])
-    await session.flush()
-    session.add(ShipmentLeg(shipment_id=corridor_shipment.shipment_id, leg_sequence=2, device_id=device.device_id,
-                            driver_phone=driver.phone_number, started_at=datetime.now(timezone.utc) - timedelta(hours=3)))
-    await session.flush()
-    return {"owner": owner, "driver": driver, "outsider": outsider, "device": device, "shipment": corridor_shipment}
-
-
-async def _token(client, user) -> dict:
-    r = await client.post("/auth/login", json={"phone_number": user.phone_number, "password": PASSWORD})
-    assert r.status_code == 200, r.text
-    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+from tests.support import DHUNCHE_YARD, OUTSIDE, PASSWORD
+from tests.support import token as _token
 
 
 async def test_docs_served_separately(client):

@@ -6,7 +6,6 @@ from sqlalchemy import select
 
 from app.api.deps import AUTH_ERRORS, NOT_FOUND, CurrentUser, DbSession, RedisClient, commit_or_conflict, not_found, require_roles
 from app.models import Geofence, UserRole, ZoneType
-from app.schemas.geo import Latitude, Longitude
 from app.schemas.geofence import GeofenceCheckResult, GeofenceCreate, GeofenceRead, GeofenceUpdate
 from app.services.algorithms.geofence_service import GeofenceService
 
@@ -60,7 +59,11 @@ async def geofences_geojson(
     description="Handy for the driver app's test screen: shows which zone the phone is currently in.",
 )
 async def contains(
-    _: CurrentUser, db: DbSession, redis: RedisClient, latitude: Latitude = Query(...), longitude: Longitude = Query(...)
+    _: CurrentUser,
+    db: DbSession,
+    redis: RedisClient,
+    latitude: float = Query(..., ge=-90, le=90, description="WGS84 latitude"),
+    longitude: float = Query(..., ge=-180, le=180, description="WGS84 longitude"),
 ) -> GeofenceCheckResult:
     inside = await GeofenceService(db, redis).containing(latitude, longitude)
     return GeofenceCheckResult(inside=[GeofenceRead.model_validate(g) for g in inside])

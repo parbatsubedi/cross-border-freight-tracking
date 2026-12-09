@@ -1,0 +1,9 @@
+[run]
+source = app
+# SQLAlchemy's async layer runs ORM code inside greenlets; trace them too.
+concurrency = greenlet, thread
+omit = app/models/*
+
+[report]
+skip_covered = true
+show_missing = true

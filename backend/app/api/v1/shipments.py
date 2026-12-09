@@ -137,7 +137,7 @@ async def get_shipment(shipment_id: uuid.UUID, user: CurrentUser, db: DbSession)
     summary="Update a shipment",
     description="E.g. record the Pragyapan Patra number once lodged, or manually override the status.",
     dependencies=[editors],
-    responses=NOT_FOUND,
+    responses={**NOT_FOUND, 422: {"description": "Invalid values, e.g. inverted temperature range or unknown clearing agent"}},
 )
 async def update_shipment(shipment_id: uuid.UUID, body: ShipmentUpdate, user: CurrentUser, db: DbSession) -> Shipment:
     shipment = await _get_or_404(db, user, shipment_id)
@@ -146,6 +146,8 @@ async def update_shipment(shipment_id: uuid.UUID, body: ShipmentUpdate, user: Cu
     lo, hi = data.get("temp_min_c", shipment.temp_min_c), data.get("temp_max_c", shipment.temp_max_c)
     if lo is not None and hi is not None and lo >= hi:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "temp_min_c must be lower than temp_max_c")
+    if data.get("clearing_agent_id") and await db.get(Company, data["clearing_agent_id"]) is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "clearing_agent_id does not exist")
     for k, v in data.items():
         setattr(shipment, k, v)
     await commit_or_conflict(db, "Referenced company does not exist")
@@ -177,7 +179,7 @@ async def add_leg(shipment_id: uuid.UUID, body: ShipmentLegCreate, user: Current
     summary="Update a leg",
     description="Start a leg (`started_at`) when the truck departs, end it (`ended_at`) at hand-over, or swap device.",
     dependencies=[editors],
-    responses={**NOT_FOUND, 409: {"description": "Device does not exist"}},
+    responses={**NOT_FOUND, 422: {"description": "ended_at before started_at, or unknown device"}},
 )
 async def update_leg(
     shipment_id: uuid.UUID, leg_id: uuid.UUID, body: ShipmentLegUpdate, user: CurrentUser, db: DbSession
@@ -188,10 +190,13 @@ async def update_leg(
         raise not_found("Leg")
     if body.device_id is not None:
         await _check_devices(db, user, {shipment.importer_id, shipment.clearing_agent_id} - {None}, [body.device_id])
-    for k, v in body.model_dump(exclude_unset=True).items():
-        setattr(leg, k, v)
-    if leg.started_at and leg.ended_at and leg.ended_at < leg.started_at:
+    data = body.model_dump(exclude_unset=True)
+    # Validate the merged state before mutating, so a rejected request leaves the leg untouched.
+    started, ended = data.get("started_at", leg.started_at), data.get("ended_at", leg.ended_at)
+    if started and ended and ended < started:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "ended_at must be after started_at")
+    for k, v in data.items():
+        setattr(leg, k, v)
     await commit_or_conflict(db, "Device does not exist")
     return leg
 
