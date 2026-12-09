@@ -10,11 +10,10 @@ import { api, call, type S } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth";
 import { fmtNumber, fmtRelative } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
+import { chunks, isRetryable, loadQueue as load, saveQueue } from "@/lib/telemetryQueue";
 
 type Fix = S["TelemetryIn"];
-const QUEUE_KEY = "freight.driver.queue";
-const loadQueue = (): Fix[] => { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) ?? "[]"); } catch { return []; } };
-const saveQueue = (q: Fix[]) => localStorage.setItem(QUEUE_KEY, JSON.stringify(q.slice(-2000)));
+const loadQueue = () => load<Fix>();
 
 /** Mobile driver app: streams phone GPS to /telemetry, queues fixes offline and syncs them in a batch. */
 export default function DriverPage() {
@@ -39,14 +38,20 @@ export default function DriverPage() {
   useEffect(() => { if (!active && assignments.data?.length) setActive(assignments.data[0]); }, [assignments.data, active]);
 
   const flush = useCallback(async () => {
-    const q = loadQueue();
+    let q = loadQueue();
     if (!q.length || !navigator.onLine) return;
-    try {
-      await call(api.POST("/telemetry/batch", { body: { points: q.map((f) => ({ ...f, is_offline_sync: true })) } }));
-      saveQueue([]);
-      setQueued(0);
-      setSent((n) => n + q.length);
-    } catch { /* retried on next fix / online event */ }
+    for (const batch of chunks(q)) {
+      try {
+        await call(api.POST("/telemetry/batch", { body: { points: batch.map((f) => ({ ...f, is_offline_sync: true })) } }));
+        setSent((n) => n + batch.length);
+      } catch (e) {
+        if (isRetryable(e)) break; // keep the rest for the next fix / online event
+        setError(e); // permanently rejected (e.g. trip ended): drop this batch
+      }
+      q = q.slice(batch.length);
+      saveQueue(q);
+      setQueued(q.length);
+    }
   }, []);
 
   useEffect(() => {
@@ -77,9 +82,11 @@ export default function DriverPage() {
       const inside = await call(api.GET("/geofences/contains", { params: { query: { latitude: fix.latitude, longitude: fix.longitude } } })).catch(() => null);
       setZone(inside && inside.inside.length ? inside.inside.map((g) => g.name).join(", ") : null);
     } catch (e) {
-      const q = [...loadQueue(), fix];
-      saveQueue(q);
-      setQueued(q.length);
+      if (isRetryable(e)) {
+        const q = [...loadQueue(), fix];
+        saveQueue(q);
+        setQueued(q.length);
+      }
       if (navigator.onLine) setError(e);
     }
   }, [active, flush]);
