@@ -1,0 +1,21 @@
+% Source of figures/dbscan_eps.pdf. Rebuild: see report/README.md (Figures).
+\documentclass[12pt,tikz,border=1pt]{standalone}
+\input{figures/src/preamble}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[report, height=5.8cm, width=0.8\linewidth,
+    xlabel={Neighbourhood radius $\varepsilon$ (m)}, ylabel={Clusters found},
+    xmode=log, log basis x=10, xtick={25,50,100,150,300,600}, xticklabels={25,50,100,150,300,600},
+    ymin=0, ymax=11, legend pos=north west,
+    legend style={fill=white, fill opacity=0.9, text opacity=1}]
+  \addplot[series1, line width=1.5pt, mark=*, mark size=2.5pt, mark options={draw=white}]
+    table[x=eps, y=clusters, col sep=comma] {data/dbscan_eps.csv};
+  \addlegendentry{Clusters found}
+  \addplot[critical, line width=1.5pt, mark=square*, mark size=2.2pt, mark options={draw=white}]
+    table[x=eps, y=spurious, col sep=comma] {data/dbscan_eps.csv};
+  \addlegendentry{Spurious clusters}
+  \addplot[inkmuted, dashed, line width=0.8pt, domain=20:700, samples=2] {3};
+  \addlegendentry{True hotspots}
+\end{axis}
+\end{tikzpicture}
+\end{document}

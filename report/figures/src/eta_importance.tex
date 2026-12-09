@@ -1,0 +1,16 @@
+% Source of figures/eta_importance.pdf. Rebuild: see report/README.md (Figures).
+\documentclass[12pt,tikz,border=1pt]{standalone}
+\input{figures/src/preamble}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[report, xbar, height=5cm, width=0.8\linewidth, bar width=9pt,
+    xlabel={Importance (gain share)}, xmin=0, xmax=0.6, ytick=data,
+    yticklabels={Remaining distance, Current speed, Road gradient, Monsoon season, Customs pending},
+    y dir=reverse, ymajorgrids=false,
+    nodes near coords, nodes near coords style={font=\footnotesize, text=black,
+      /pgf/number format/.cd, fixed, precision=2},
+    enlarge y limits=0.15]
+  \addplot[fill=series1, draw=none] table[x=importance, y expr=\coordindex, col sep=comma] {data/eta_importance.csv};
+\end{axis}
+\end{tikzpicture}
+\end{document}

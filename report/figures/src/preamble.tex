@@ -1,0 +1,31 @@
+% Shared preamble of the figure sources. Each figure is a standalone document that is compiled
+% once to figures/<name>.pdf, so the report itself compiles fast (Overleaf free-plan time limit).
+% Same font, size and text width as the report, so the included PDFs match the text exactly.
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{newtxtext,newtxmath}
+\setlength{\textwidth}{152.85mm}   % A4 minus 1.25in left and 1in right margins
+\setlength{\linewidth}{\textwidth}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
+\usepackage{pgfplots}
+\usepackage{pgfplotstable}
+\pgfplotsset{compat=1.18}
+\pgfplotstableset{col sep=comma}
+\definecolor{series1}{HTML}{257DE0}
+\definecolor{series2}{HTML}{F47230}
+\definecolor{critical}{HTML}{DC3C3D}
+\definecolor{inkmuted}{HTML}{666666}
+\definecolor{gridgray}{HTML}{E6E6E6}
+\definecolor{boxfill}{HTML}{EEF5FD}
+\pgfplotsset{
+  report/.style={
+    width=\linewidth, height=6.2cm,
+    axis lines*=left, tick align=outside, tick style={inkmuted},
+    axis line style={inkmuted}, grid=major, major grid style={gridgray},
+    label style={font=\small}, tick label style={font=\footnotesize},
+    legend style={font=\footnotesize, draw=none, fill=none},
+    legend cell align=left,
+  },
+}

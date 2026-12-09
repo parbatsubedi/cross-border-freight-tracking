@@ -1,0 +1,18 @@
+% Source of figures/eta_breakdown.pdf. Rebuild: see report/README.md (Figures).
+\documentclass[12pt,tikz,border=1pt]{standalone}
+\input{figures/src/preamble}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[report, ybar, height=6.5cm, bar width=9pt,
+    ylabel={Mean absolute error (min)}, ymin=0, ymax=470,
+    xtick=data, xticklabels from table={data/eta_breakdown.csv}{group},
+    xticklabel style={font=\footnotesize, text width=1.6cm, align=center},
+    xmajorgrids=false, enlarge x limits=0.08,
+    legend pos=north east, legend style={fill=white, fill opacity=0.9, text opacity=1}]
+  \addplot[fill=series1, draw=none] table[x expr=\coordindex, y=xgb, col sep=comma] {data/eta_breakdown.csv};
+  \addlegendentry{XGBoost}
+  \addplot[fill=series2, draw=none] table[x expr=\coordindex, y=baseline, col sep=comma] {data/eta_breakdown.csv};
+  \addlegendentry{Baseline}
+\end{axis}
+\end{tikzpicture}
+\end{document}

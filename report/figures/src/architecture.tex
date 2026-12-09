@@ -1,0 +1,33 @@
+% Source of figures/architecture.pdf. Rebuild: see report/README.md (Figures).
+\documentclass[12pt,tikz,border=1pt]{standalone}
+\input{figures/src/preamble}
+\begin{document}
+\begin{tikzpicture}[
+  box/.style={draw=series1, fill=boxfill, rounded corners=2pt, align=center, font=\footnotesize,
+              minimum height=11mm, text width=27mm, line width=0.6pt},
+  store/.style={box, draw=inkmuted, fill=gridgray!60},
+  ext/.style={box, draw=series2, fill=series2!10},
+  arr/.style={-{Stealth[length=2mm]}, line width=0.7pt, inkmuted},
+  biarr/.style={{Stealth[length=2mm]}-{Stealth[length=2mm]}, line width=0.7pt, inkmuted},
+  lab/.style={font=\scriptsize, text=inkmuted, align=center}]
+  % columns: devices (x=0), back end (x=5.4), storage (x=10.6)
+  \node[ext] (iot)   at (0, 1.1)  {IoT tracker\\(GPS, temp., door)};
+  \node[ext] (phone) at (0,-1.1)  {Driver web app\\(phone GPS, offline queue)};
+  \node[box, text width=31mm, minimum height=36mm] (api) at (5.4,0) {};
+  \node[font=\footnotesize\bfseries, anchor=north] at ($(api.north)+(0,-1mm)$) {FastAPI back end};
+  \node[font=\scriptsize, align=left, anchor=north] at ($(api.north)+(0,-6mm)$)
+    {REST API \texttt{/api/v1}\\ Telemetry ingest\\ Tracking pipeline\\ JWT \& role scopes\\ WebSocket relay};
+  \node[store] (pg)    at (10.6, 1.1) {PostgreSQL + PostGIS\\(shipments, tracks,\\geofences, events)};
+  \node[store] (redis) at (10.6,-1.1) {Redis\\(filter state, pub/sub)};
+  \node[ext]   (osrm)  at (5.4, 3.2) {OSRM\\(HMM map matching)};
+  \node[box]   (web)   at (5.4,-3.4) {Next.js web app\\(dashboard, analytics, admin)};
+  \node[lab, text width=27mm] (users) at (0,-3.4) {SME owners, agents,\\administrators (browser)};
+  \draw[arr] (iot.east) -- node[lab, above] {HTTPS +\\device key} (iot.east -| api.west);
+  \draw[arr] (phone.east) -- node[lab, above] {HTTPS +\\JWT} (phone.east -| api.west);
+  \draw[biarr] (api.east |- pg.west) -- node[lab, above] {SQL} (pg.west);
+  \draw[biarr] (api.east |- redis.west) -- node[lab, above] {state, pub/sub} (redis.west);
+  \draw[biarr] (osrm) -- node[lab, right] {match} (api);
+  \draw[biarr] (web) -- node[lab, right] {REST + WebSocket} (api);
+  \draw[biarr] (users) -- (web);
+\end{tikzpicture}
+\end{document}

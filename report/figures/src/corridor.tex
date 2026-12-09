@@ -1,0 +1,24 @@
+% Source of figures/corridor.pdf. Rebuild: see report/README.md (Figures).
+\documentclass[12pt,tikz,border=1pt]{standalone}
+\input{figures/src/preamble}
+\begin{document}
+\begin{tikzpicture}[
+  node distance=6mm and 6mm,
+  stop/.style={draw=series1, fill=boxfill, rounded corners=2pt, align=center, font=\footnotesize,
+               minimum height=9mm, text width=24mm, line width=0.6pt},
+  port/.style={stop, draw=series2, fill=series2!10},
+  arr/.style={-{Stealth[length=2mm]}, line width=0.8pt, inkmuted},
+  lab/.style={font=\scriptsize\itshape, text=inkmuted}]
+  \node[stop] (ky) {Gyirong / Kerung\\(Tibet, China)};
+  \node[port, right=of ky] (rg) {Rasuwagadhi\\dry port \& customs};
+  \node[stop, right=of rg] (dh) {Syafrubesi -- Dhunche\\Pasang Lhamu Hwy};
+  \node[stop, right=of dh] (kt) {Kathmandu\\(Chobhar Dry Port)};
+  \node[stop, below=10mm of ky] (zm) {Zhangmu\\(Tibet, China)};
+  \node[port, right=of zm] (tp) {Tatopani\\dry port \& customs};
+  \node[stop, right=of tp] (ar) {Bhote Koshi gorge\\Araniko Hwy};
+  \draw[arr] (ky) -- (rg); \draw[arr] (rg) -- (dh); \draw[arr] (dh) -- (kt);
+  \draw[arr] (zm) -- (tp); \draw[arr] (tp) -- (ar); \draw[arr] (ar) -| (kt);
+  \node[lab, above=0.5mm of $(ky)!0.5!(rg)$] {border};
+  \node[lab, above=0.5mm of $(zm)!0.5!(tp)$] {border};
+\end{tikzpicture}
+\end{document}

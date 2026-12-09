@@ -1,0 +1,31 @@
+% Source of figures/ekf_track.pdf. Rebuild: see report/README.md (Figures).
+\documentclass[12pt,tikz,border=1pt]{standalone}
+\input{figures/src/preamble}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[report, width=0.9\linewidth, height=9.5cm, axis equal image,
+    xlabel={East of trip start (m)}, ylabel={North of trip start (m)}, xtick distance=400, ytick distance=200,
+    legend columns=4, legend style={at={(0.5,-0.16)}, anchor=north, /tikz/every even column/.append style={column sep=8pt}},
+    scaled ticks=false, xticklabel style={/pgf/number format/.cd, 1000 sep={}},
+    yticklabel style={/pgf/number format/.cd, 1000 sep={}}]
+  \addplot[inkmuted, dashed, line width=0.8pt,
+           skip coords between index={0}{72}, skip coords between index={93}{200}]
+    table[x=true_e, y=true_n, col sep=comma] {data/ekf_track.csv};
+  \addlegendentry{True path}
+  \addplot[only marks, mark=*, mark size=2.1pt, inkmuted, mark options={fill=inkmuted!60, draw=white, line width=0.3pt},
+           skip coords between index={0}{72}, skip coords between index={93}{200},
+           y filter/.expression={\thisrow{spike}==1 ? nan : y}]
+    table[x=raw_e, y=raw_n, col sep=comma] {data/ekf_track.csv};
+  \addlegendentry{Raw GPS fix}
+  \addplot[only marks, mark=x, mark size=3.2pt, critical, line width=1pt,
+           skip coords between index={0}{72}, skip coords between index={93}{200},
+           y filter/.expression={\thisrow{spike}==1 ? y : nan}]
+    table[x=raw_e, y=raw_n, col sep=comma] {data/ekf_track.csv};
+  \addlegendentry{Multipath spike}
+  \addplot[series1, line width=1.2pt,
+           skip coords between index={0}{72}, skip coords between index={93}{200}]
+    table[x=ekf_e, y=ekf_n, col sep=comma] {data/ekf_track.csv};
+  \addlegendentry{EKF estimate}
+\end{axis}
+\end{tikzpicture}
+\end{document}

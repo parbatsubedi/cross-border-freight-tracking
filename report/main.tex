@@ -49,29 +49,9 @@
 \sisetup{group-separator={,},group-minimum-digits=4}
 \usepackage{listings}
 
-% ---------- diagrams and charts (TikZ / pgfplots, data read from data/*.csv)
-\usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
-\usepackage{pgfplots}
-\usepackage{pgfplotstable}
-\pgfplotsset{compat=1.18}
-\pgfplotstableset{col sep=comma}           % all data/*.csv files are comma separated
-\definecolor{series1}{HTML}{257DE0}       % primary series (blue)
-\definecolor{series2}{HTML}{F47230}       % second series (orange)
-\definecolor{critical}{HTML}{DC3C3D}      % reserved: errors / anomalies
-\definecolor{inkmuted}{HTML}{666666}      % reference lines, axes
-\definecolor{gridgray}{HTML}{E6E6E6}
-\definecolor{boxfill}{HTML}{EEF5FD}
-\pgfplotsset{
-  report/.style={
-    width=\linewidth, height=6.2cm,
-    axis lines*=left, tick align=outside, tick style={inkmuted},
-    axis line style={inkmuted}, grid=major, major grid style={gridgray},
-    label style={font=\small}, tick label style={font=\footnotesize},
-    legend style={font=\footnotesize, draw=none, fill=none},
-    legend cell align=left,
-  },
-}
+% ---------- diagrams and charts
+% Pre-rendered PDFs in figures/ (sources in figures/src/, built with TikZ/pgfplots from data/*.csv).
+% They are not drawn here, which keeps compilation within Overleaf's free-plan time limit.
 
 % ---------- chapter and section headings (template: "Chapter N" centred, title below)
 \usepackage{titlesec}

@@ -9,3 +9,4 @@
 *.fdb_latexmk
 *.synctex.gz
 *.pdf
+!figures/*.pdf

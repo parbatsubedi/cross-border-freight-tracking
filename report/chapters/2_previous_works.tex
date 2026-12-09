@@ -21,25 +21,7 @@ usually the customs hold, which ranges from a few hours to several days.
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[
-  node distance=6mm and 6mm,
-  stop/.style={draw=series1, fill=boxfill, rounded corners=2pt, align=center, font=\footnotesize,
-               minimum height=9mm, text width=24mm, line width=0.6pt},
-  port/.style={stop, draw=series2, fill=series2!10},
-  arr/.style={-{Stealth[length=2mm]}, line width=0.8pt, inkmuted},
-  lab/.style={font=\scriptsize\itshape, text=inkmuted}]
-  \node[stop] (ky) {Gyirong / Kerung\\(Tibet, China)};
-  \node[port, right=of ky] (rg) {Rasuwagadhi\\dry port \& customs};
-  \node[stop, right=of rg] (dh) {Syafrubesi -- Dhunche\\Pasang Lhamu Hwy};
-  \node[stop, right=of dh] (kt) {Kathmandu\\(Chobhar Dry Port)};
-  \node[stop, below=10mm of ky] (zm) {Zhangmu\\(Tibet, China)};
-  \node[port, right=of zm] (tp) {Tatopani\\dry port \& customs};
-  \node[stop, right=of tp] (ar) {Bhote Koshi gorge\\Araniko Hwy};
-  \draw[arr] (ky) -- (rg); \draw[arr] (rg) -- (dh); \draw[arr] (dh) -- (kt);
-  \draw[arr] (zm) -- (tp); \draw[arr] (tp) -- (ar); \draw[arr] (ar) -| (kt);
-  \node[lab, above=0.5mm of $(ky)!0.5!(rg)$] {border};
-  \node[lab, above=0.5mm of $(zm)!0.5!(tp)$] {border};
-\end{tikzpicture}
+\includegraphics{figures/corridor.pdf}% source: figures/src/corridor.tex
 \caption{The two road corridors of the Nepal--China trade route covered by the platform}
 \label{fig:corridor}
 \end{figure}
@@ -114,7 +96,7 @@ Table~\ref{tab:literature} summarises these works and how each is used in this s
 \label{tab:literature}
 \small
 \renewcommand{\arraystretch}{1.25}
-\begin{tabularx}{\linewidth}{@{}p{2.9cm}p{2.6cm}X X@{}}
+\begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{2.9cm}>{\RaggedRight\arraybackslash}p{2.6cm}>{\RaggedRight\arraybackslash}X>{\RaggedRight\arraybackslash}X@{}}
 \toprule
 \textbf{Work} & \textbf{Technique} & \textbf{Contribution} & \textbf{Use in this seminar} \\
 \midrule
@@ -375,34 +357,7 @@ whose generated OpenAPI description is also the typed contract for the front end
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[
-  box/.style={draw=series1, fill=boxfill, rounded corners=2pt, align=center, font=\footnotesize,
-              minimum height=11mm, text width=27mm, line width=0.6pt},
-  store/.style={box, draw=inkmuted, fill=gridgray!60},
-  ext/.style={box, draw=series2, fill=series2!10},
-  arr/.style={-{Stealth[length=2mm]}, line width=0.7pt, inkmuted},
-  biarr/.style={{Stealth[length=2mm]}-{Stealth[length=2mm]}, line width=0.7pt, inkmuted},
-  lab/.style={font=\scriptsize, text=inkmuted, align=center}]
-  % columns: devices (x=0), back end (x=5.4), storage (x=10.6)
-  \node[ext] (iot)   at (0, 1.1)  {IoT tracker\\(GPS, temp., door)};
-  \node[ext] (phone) at (0,-1.1)  {Driver web app\\(phone GPS, offline queue)};
-  \node[box, text width=31mm, minimum height=36mm] (api) at (5.4,0) {};
-  \node[font=\footnotesize\bfseries, anchor=north] at ($(api.north)+(0,-1mm)$) {FastAPI back end};
-  \node[font=\scriptsize, align=left, anchor=north] at ($(api.north)+(0,-6mm)$)
-    {REST API \texttt{/api/v1}\\ Telemetry ingest\\ Tracking pipeline\\ JWT \& role scopes\\ WebSocket relay};
-  \node[store] (pg)    at (10.6, 1.1) {PostgreSQL + PostGIS\\(shipments, tracks,\\geofences, events)};
-  \node[store] (redis) at (10.6,-1.1) {Redis\\(filter state, pub/sub)};
-  \node[ext]   (osrm)  at (5.4, 3.2) {OSRM\\(HMM map matching)};
-  \node[box]   (web)   at (5.4,-3.4) {Next.js web app\\(dashboard, analytics, admin)};
-  \node[lab, text width=27mm] (users) at (0,-3.4) {SME owners, agents,\\administrators (browser)};
-  \draw[arr] (iot.east) -- node[lab, above] {HTTPS +\\device key} (iot.east -| api.west);
-  \draw[arr] (phone.east) -- node[lab, above] {HTTPS +\\JWT} (phone.east -| api.west);
-  \draw[biarr] (api.east |- pg.west) -- node[lab, above] {SQL} (pg.west);
-  \draw[biarr] (api.east |- redis.west) -- node[lab, above] {state, pub/sub} (redis.west);
-  \draw[biarr] (osrm) -- node[lab, right] {match} (api);
-  \draw[biarr] (web) -- node[lab, right] {REST + WebSocket} (api);
-  \draw[biarr] (users) -- (web);
-\end{tikzpicture}
+\includegraphics{figures/architecture.pdf}% source: figures/src/architecture.tex
 \caption{System architecture of the freight tracking platform}
 \label{fig:architecture}
 \end{figure}
@@ -417,25 +372,7 @@ lets the dashboard show the raw track for comparison. On a laptop, the filter ta
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[
-  pstep/.style={draw=series1, fill=boxfill, rounded corners=2pt, align=center, font=\footnotesize,
-               minimum height=11mm, text width=22mm, line width=0.6pt},
-  poutput/.style={pstep, draw=series2, fill=series2!10},
-  arr/.style={-{Stealth[length=2mm]}, line width=0.7pt, inkmuted},
-  node distance=5mm and 5mm]
-  \node[pstep] (in) {GPS fix\\(raw lat/lon, speed, sensors)};
-  \node[pstep, right=of in] (ekf) {Extended Kalman Filter\\(spike rejection)};
-  \node[pstep, right=of ekf] (hmm) {HMM map matching\\(OSRM)};
-  \node[pstep, right=of hmm] (db) {Store raw + filtered point};
-  \node[pstep, below=8mm of db] (geo) {Geofences\\(\texttt{ST\_Within})};
-  \node[pstep, left=of geo] (anom) {Anomaly rules +\\Isolation Forest};
-  \node[pstep, left=of anom] (cold) {Cold-chain\\excursions};
-  \node[pstep, left=of cold] (eta) {XGBoost ETA,\\remaining km};
-  \node[poutput, below=8mm of eta, text width=40mm, xshift=17mm] (pub) {Events, status, ETA $\to$ PostGIS;\\live update $\to$ Redis $\to$ WebSocket};
-  \draw[arr] (in) -- (ekf); \draw[arr] (ekf) -- (hmm); \draw[arr] (hmm) -- (db);
-  \draw[arr] (db) -- (geo); \draw[arr] (geo) -- (anom); \draw[arr] (anom) -- (cold); \draw[arr] (cold) -- (eta);
-  \draw[arr] (eta.south) -- (eta.south |- pub.north);
-\end{tikzpicture}
+\includegraphics{figures/pipeline.pdf}% source: figures/src/pipeline.tex
 \caption{Processing of one telemetry fix by the tracking pipeline}
 \label{fig:pipeline}
 \end{figure}
@@ -579,32 +516,7 @@ raw fixes jump by 940~m and then 370~m, while the filtered track stays on the ro
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}
-\begin{axis}[report, width=0.9\linewidth, height=9.5cm, axis equal image,
-    xlabel={East of trip start (m)}, ylabel={North of trip start (m)}, xtick distance=400, ytick distance=200,
-    legend columns=4, legend style={at={(0.5,-0.16)}, anchor=north, /tikz/every even column/.append style={column sep=8pt}},
-    scaled ticks=false, xticklabel style={/pgf/number format/.cd, 1000 sep={}},
-    yticklabel style={/pgf/number format/.cd, 1000 sep={}}]
-  \addplot[inkmuted, dashed, line width=0.8pt,
-           skip coords between index={0}{72}, skip coords between index={93}{200}]
-    table[x=true_e, y=true_n, col sep=comma] {data/ekf_track.csv};
-  \addlegendentry{True path}
-  \addplot[only marks, mark=*, mark size=2.1pt, inkmuted, mark options={fill=inkmuted!60, draw=white, line width=0.3pt},
-           skip coords between index={0}{72}, skip coords between index={93}{200},
-           y filter/.expression={\thisrow{spike}==1 ? nan : y}]
-    table[x=raw_e, y=raw_n, col sep=comma] {data/ekf_track.csv};
-  \addlegendentry{Raw GPS fix}
-  \addplot[only marks, mark=x, mark size=3.2pt, critical, line width=1pt,
-           skip coords between index={0}{72}, skip coords between index={93}{200},
-           y filter/.expression={\thisrow{spike}==1 ? y : nan}]
-    table[x=raw_e, y=raw_n, col sep=comma] {data/ekf_track.csv};
-  \addlegendentry{Multipath spike}
-  \addplot[series1, line width=1.2pt,
-           skip coords between index={0}{72}, skip coords between index={93}{200}]
-    table[x=ekf_e, y=ekf_n, col sep=comma] {data/ekf_track.csv};
-  \addlegendentry{EKF estimate}
-\end{axis}
-\end{tikzpicture}
+\includegraphics{figures/ekf_track.pdf}% source: figures/src/ekf_track.tex
 \caption{Raw fixes, multipath spikes and the EKF estimate on part of a simulated trip (fix every 10 s)}
 \label{fig:ekf-track}
 \end{figure}
@@ -674,21 +586,7 @@ not as real-world accuracy.
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}
-\begin{axis}[report, height=7.5cm, width=0.82\linewidth,
-    xlabel={Actual remaining time (h)}, ylabel={Predicted remaining time (h)},
-    xmin=0, xmax=36, ymin=0, ymax=36, legend pos=north west,
-    legend style={fill=white, fill opacity=0.9, text opacity=1}]
-  \addplot[only marks, mark=*, mark size=1.1pt, series2, opacity=0.55]
-    table[x=actual_h, y=baseline_h, col sep=comma] {data/eta_scatter.csv};
-  \addlegendentry{Baseline (distance $\div$ speed)}
-  \addplot[only marks, mark=*, mark size=1.1pt, series1, opacity=0.7]
-    table[x=actual_h, y=xgb_h, col sep=comma] {data/eta_scatter.csv};
-  \addlegendentry{XGBoost}
-  \addplot[inkmuted, dashed, line width=0.8pt, domain=0:36] {x};
-  \addlegendentry{Perfect prediction}
-\end{axis}
-\end{tikzpicture}
+\includegraphics{figures/eta_scatter.pdf}% source: figures/src/eta_scatter.tex
 \caption{Predicted against actual remaining time for 400 test samples}
 \label{fig:eta-scatter}
 \end{figure}
@@ -700,36 +598,14 @@ and that the remaining error is concentrated where the customs delay is still un
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}
-\begin{axis}[report, xbar, height=5cm, width=0.8\linewidth, bar width=9pt,
-    xlabel={Importance (gain share)}, xmin=0, xmax=0.6, ytick=data,
-    yticklabels={Remaining distance, Current speed, Road gradient, Monsoon season, Customs pending},
-    y dir=reverse, ymajorgrids=false,
-    nodes near coords, nodes near coords style={font=\footnotesize, text=black,
-      /pgf/number format/.cd, fixed, precision=2},
-    enlarge y limits=0.15]
-  \addplot[fill=series1, draw=none] table[x=importance, y expr=\coordindex, col sep=comma] {data/eta_importance.csv};
-\end{axis}
-\end{tikzpicture}
+\includegraphics{figures/eta_importance.pdf}% source: figures/src/eta_importance.tex
 \caption{XGBoost feature importance for the ETA model}
 \label{fig:eta-importance}
 \end{figure}
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}
-\begin{axis}[report, ybar, height=6.5cm, bar width=9pt,
-    ylabel={Mean absolute error (min)}, ymin=0, ymax=470,
-    xtick=data, xticklabels from table={data/eta_breakdown.csv}{group},
-    xticklabel style={font=\footnotesize, text width=1.6cm, align=center},
-    xmajorgrids=false, enlarge x limits=0.08,
-    legend pos=north east, legend style={fill=white, fill opacity=0.9, text opacity=1}]
-  \addplot[fill=series1, draw=none] table[x expr=\coordindex, y=xgb, col sep=comma] {data/eta_breakdown.csv};
-  \addlegendentry{XGBoost}
-  \addplot[fill=series2, draw=none] table[x expr=\coordindex, y=baseline, col sep=comma] {data/eta_breakdown.csv};
-  \addlegendentry{Baseline}
-\end{axis}
-\end{tikzpicture}
+\includegraphics[width=\linewidth]{figures/eta_breakdown.pdf}% source: figures/src/eta_breakdown.tex
 \caption{ETA error by condition on the synthetic test set}
 \label{fig:eta-breakdown}
 \end{figure}
@@ -775,22 +651,7 @@ of 150~m lies in the middle of the stable range.
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}
-\begin{axis}[report, height=5.8cm, width=0.8\linewidth,
-    xlabel={Neighbourhood radius $\varepsilon$ (m)}, ylabel={Clusters found},
-    xmode=log, log basis x=10, xtick={25,50,100,150,300,600}, xticklabels={25,50,100,150,300,600},
-    ymin=0, ymax=11, legend pos=north west,
-    legend style={fill=white, fill opacity=0.9, text opacity=1}]
-  \addplot[series1, line width=1.5pt, mark=*, mark size=2.5pt, mark options={draw=white}]
-    table[x=eps, y=clusters, col sep=comma] {data/dbscan_eps.csv};
-  \addlegendentry{Clusters found}
-  \addplot[critical, line width=1.5pt, mark=square*, mark size=2.2pt, mark options={draw=white}]
-    table[x=eps, y=spurious, col sep=comma] {data/dbscan_eps.csv};
-  \addlegendentry{Spurious clusters}
-  \addplot[inkmuted, dashed, line width=0.8pt, domain=20:700, samples=2] {3};
-  \addlegendentry{True hotspots}
-\end{axis}
-\end{tikzpicture}
+\includegraphics{figures/dbscan_eps.pdf}% source: figures/src/dbscan_eps.tex
 \caption{DBSCAN sensitivity to the neighbourhood radius (minPts = 5)}
 \label{fig:dbscan}
 \end{figure}

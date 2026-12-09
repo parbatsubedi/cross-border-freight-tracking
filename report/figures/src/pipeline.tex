@@ -1,0 +1,24 @@
+% Source of figures/pipeline.pdf. Rebuild: see report/README.md (Figures).
+\documentclass[12pt,tikz,border=1pt]{standalone}
+\input{figures/src/preamble}
+\begin{document}
+\begin{tikzpicture}[
+  pstep/.style={draw=series1, fill=boxfill, rounded corners=2pt, align=center, font=\footnotesize,
+               minimum height=11mm, text width=22mm, line width=0.6pt},
+  poutput/.style={pstep, draw=series2, fill=series2!10},
+  arr/.style={-{Stealth[length=2mm]}, line width=0.7pt, inkmuted},
+  node distance=5mm and 5mm]
+  \node[pstep] (in) {GPS fix\\(raw lat/lon, speed, sensors)};
+  \node[pstep, right=of in] (ekf) {Extended Kalman Filter\\(spike rejection)};
+  \node[pstep, right=of ekf] (hmm) {HMM map matching\\(OSRM)};
+  \node[pstep, right=of hmm] (db) {Store raw + filtered point};
+  \node[pstep, below=8mm of db] (geo) {Geofences\\(\texttt{ST\_Within})};
+  \node[pstep, left=of geo] (anom) {Anomaly rules +\\Isolation Forest};
+  \node[pstep, left=of anom] (cold) {Cold-chain\\excursions};
+  \node[pstep, left=of cold] (eta) {XGBoost ETA,\\remaining km};
+  \node[poutput, below=8mm of eta, text width=40mm, xshift=17mm] (pub) {Events, status, ETA $\to$ PostGIS;\\live update $\to$ Redis $\to$ WebSocket};
+  \draw[arr] (in) -- (ekf); \draw[arr] (ekf) -- (hmm); \draw[arr] (hmm) -- (db);
+  \draw[arr] (db) -- (geo); \draw[arr] (geo) -- (anom); \draw[arr] (anom) -- (cold); \draw[arr] (cold) -- (eta);
+  \draw[arr] (eta.south) -- (eta.south |- pub.north);
+\end{tikzpicture}
+\end{document}
