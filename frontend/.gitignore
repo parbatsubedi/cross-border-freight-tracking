@@ -5,3 +5,10 @@ certificates/
 next-env.d.ts
 *.tsbuildinfo
 .env*.local
+
+# test output
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/coverage/

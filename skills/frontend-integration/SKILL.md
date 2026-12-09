@@ -11,7 +11,8 @@ Stack: Next.js 15 App Router, React 19, TypeScript, Tailwind v4, SWR, openapi-fe
 - Compose: `docker compose up -d frontend` → http://localhost:3000 (proxies `/api/v1` to `backend:8000`).
 - Local: `cd frontend && npm install && npm run dev` (`BACKEND_URL` defaults to `http://localhost:8000`).
 - Phone GPS needs a secure context: `npm run dev:https`.
-- Before committing: `npm run typecheck && npm run build` (build also lints).
+- Before committing: `npm run typecheck && npm test && npm run build` (build also lints), and
+  `npm run test:e2e` with the stack running. New pages get a Playwright spec; new logic a Vitest test.
 
 ## Contract
 - After any backend API change: `npm run gen:api` (backend must be running) → `src/lib/api/schema.d.ts`.

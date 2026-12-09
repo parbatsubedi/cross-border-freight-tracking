@@ -1,6 +1,6 @@
 ---
 name: run-and-test
-description: Start the Docker stack, seed demo data, train ML models, run the pytest suite and smoke-test the API. Use before and after any change.
+description: Start the Docker stack, seed demo data, train ML models, run the backend (pytest), frontend unit (Vitest) and end-to-end (Playwright) test suites, and smoke-test the API. Use before and after any change.
 ---
 
 # Run and test
@@ -38,16 +38,51 @@ Re-run `seed_data` to reset NPL-CN-2026 / NPL-CN-3051 afterwards.
 and re-seed so planned routes follow real roads. Without it, map matching falls back to the EKF output.
 
 ## Tests
+Three layers; all must pass before committing.
+
 ```bash
-docker compose exec backend pytest -q                 # all
-docker compose exec backend pytest -q tests/test_api.py -k flow
+docker compose exec backend pytest -q                         # backend: algorithms + every API endpoint
+docker compose exec backend pytest -q --cov                   # with coverage (target: stays >= 95 %)
+docker compose exec backend pytest -q tests/test_api_shipments.py -k eta
+cd frontend && npm test                                       # Vitest: lib + component unit tests (jsdom)
+cd frontend && npm run test:e2e                               # Playwright: real browser vs the running stack
 ```
+
+### Backend (pytest) layout
+| File | Covers |
+|---|---|
+| `test_kalman_filter.py`, `test_geodesy_*`, `test_geofence_service.py`, `test_eta_predictor.py`, `test_anomaly_detector.py`, `test_cold_chain.py`, `test_map_matcher.py`, `test_analytics.py` | algorithms (thesis chapters) |
+| `test_api.py` | main tracking flow, scoping, analytics |
+| `test_api_auth_users.py` | login, tokens, profile, user management permissions |
+| `test_api_shipments.py` | listing/search, create rules, updates, legs, tracking, track, ETA |
+| `test_api_telemetry.py` | ingestion validation, caller rules, offline batch, delivery, live publish |
+| `test_api_admin.py` | health, geofences, companies, devices, alert feed |
+| `test_ws.py` | WebSocket relays |
+
+- Shared fixtures in `conftest.py`: `session`, `redis`, `client` (httpx against `/api/v1`), `corridor_shipment`
+  and `world` (owner, driver, outsider, agent, admin, device, active leg 2). Helpers in `tests/support.py`:
+  `token(client, user)`, `fix(device, lat, lon, at, **extra)`, `minutes_ago(n)`, points `DHUNCHE_YARD`,
+  `TEST_DESTINATION`, `OUTSIDE`.
+- A 409 from `commit_or_conflict` rolls back the shared test session and expires `world` objects: read ids
+  you still need (e.g. `world["device"].device_id`) *before* the request that conflicts.
+- Tests that hit the app's global `engine`/`redis_client` (e.g. `/health`) must dispose them afterwards, or
+  later WebSocket tests fail with "Event loop is closed".
+- Coverage needs `concurrency = greenlet` (set in `.coveragerc`), otherwise async ORM code looks uncovered.
 - Tests use the real PostGIS/Redis. The `session` fixture wraps each test in a rolled-back
   transaction (`join_transaction_mode="create_savepoint"`, so endpoint `commit()` is safe);
   the `redis` fixture uses DB 15 and is flushed afterwards.
 - `corridor_shipment` fixture: shipment on the Pasang Lhamu corridor with its own customs yard
   (Dhunche, 28.1110/85.2970) and destination (Betrawati, 27.9690/85.1850) geofences.
 - API tests: override `get_db`/`get_redis` on `app.main.api_v1` (the mounted sub-app), not `app`.
+
+### Frontend
+- Unit tests live next to the code (`src/**/*.test.ts(x)`); `src/test/setup.ts` adds jest-dom matchers.
+  `i18n.test.tsx` checks every backend enum (read from `schema.d.ts`) is translated in en/ne/zh — run
+  `npm run gen:api` first after adding an enum value.
+- E2E specs in `frontend/e2e/` use the system Google Chrome (`E2E_CHANNEL`), stub map tiles, and fail on any
+  console error. They create their own `TST-EE-…` shipments and users via `AdminApi` (demo admin login),
+  so the demo data is untouched. `driver.spec.ts` runs on a phone viewport and drives GPS through a
+  `watchPosition` stub (headless Chrome ignores emulated location changes for existing watchers).
 
 ## Smoke test (live server)
 ```bash

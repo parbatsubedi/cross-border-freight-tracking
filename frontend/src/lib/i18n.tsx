@@ -495,7 +495,7 @@ const zh: Dict = {
   "driver.offline": "离线：定位已保存，恢复信号后自动上传。",
 };
 
-const ENUMS: Record<Lang, Record<string, string>> = {
+export const ENUMS: Record<Lang, Record<string, string>> = {
   en: {
     CREATED: "Created", IN_TRANSIT: "In transit", AT_CUSTOMS: "At customs", DELIVERED: "Delivered",
     ENTER_PORT: "Entered dry port / customs", EXIT_CUSTOMS: "Cleared customs", LONG_STOP_ANOMALY: "Unscheduled long stop",
@@ -531,7 +531,7 @@ const ENUMS: Record<Lang, Record<string, string>> = {
   },
 };
 
-const DICTS: Record<Lang, Dict> = { en, ne, zh };
+export const DICTS: Record<Lang, Dict> = { en, ne, zh };
 export const LANGS: { code: Lang; label: string }[] = [
   { code: "en", label: "English" },
   { code: "ne", label: "नेपाली" },

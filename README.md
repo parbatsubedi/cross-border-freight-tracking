@@ -21,7 +21,8 @@ Master's project, Tribhuvan University (Bhaktapur Multiple Campus).
 docker compose up -d --build
 docker compose exec backend python -m scripts.seed_data
 docker compose exec backend python -m scripts.train_models   # optional; trained on first use otherwise
-docker compose exec backend pytest -q
+docker compose exec backend pytest -q          # backend tests (102, ~98 % coverage)
+cd frontend && npm test && npm run test:e2e    # frontend unit tests + browser end-to-end tests
 ```
 - Web app: http://localhost:3000 (dashboard, shipment live map, analytics, admin; drivers get the
   mobile tracking app at `/driver`; phone GPS needs HTTPS: `cd frontend && npm run dev:https`)

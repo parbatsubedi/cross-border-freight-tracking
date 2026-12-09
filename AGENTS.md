@@ -45,7 +45,8 @@ docker compose exec backend python -m scripts.seed_data        # idempotent demo
 docker compose exec backend python -m scripts.train_models     # XGBoost ETA + Isolation Forest artifacts
 docker compose exec backend python -m scripts.train_models --with-history   # + delivered trips from the DB
 docker compose exec backend pytest -q                          # full test suite (must stay green)
-cd frontend && npm run typecheck && npm run build              # frontend checks (must pass)
+cd frontend && npm run typecheck && npm test && npm run build  # frontend checks (must pass)
+cd frontend && npm run test:e2e                                # browser end-to-end tests vs the running stack
 cd frontend && npm run gen:api                                 # regenerate API types after backend changes
 docker compose exec backend alembic revision --autogenerate -m "..."   # new migration
 docker compose exec backend alembic upgrade head
@@ -61,7 +62,8 @@ Ports: web `3000`, API `8000`, Postgres on host `5434` (5432/5433 are used by ot
 3. Geometry is always WGS84 (`srid=4326`); PostGIS point order is `(lon, lat)`; API points use `latitude`/`longitude`.
 4. Every schema change ships with an Alembic migration that round-trips (`upgrade` → `downgrade` → `upgrade`) and leaves `alembic check` clean.
 5. Every endpoint has `summary`, `description`, `response_model` and documented error responses — the Swagger page is the frontend contract.
-6. Every feature ships with tests; `pytest -q` must pass before committing.
+6. Every feature ships with tests at the right layer (pytest for backend, Vitest for frontend logic/components,
+   Playwright for user flows); `pytest -q`, `npm test` and `npm run test:e2e` must pass before committing.
 7. One commit per feature, imperative subject line. **Never commit** AI-assistant/tooling files or attribution:
    no AI-tool directories or instruction files, and no "Co-Authored-By"/"Generated with" lines naming an AI tool or vendor.
    `AGENTS.md` and `skills/` are the only agent-guidance files that belong in the repo.
