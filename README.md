@@ -384,6 +384,7 @@ backend/
   scripts/             seed, model training, utilities
   tests/               pytest (real PostGIS + Redis)
 frontend/              Next.js dashboard + driver web app (http://localhost:3000)
+report/                seminar report in LaTeX (Overleaf-ready, see report/README.md)
 skills/                task playbooks for contributors and AI agents
 AGENTS.md              conventions and rules for agents/contributors
 ```

@@ -1,0 +1,817 @@
+% =====================================================================================
+\chapter{Previous Works, Discussions and Findings}
+\justifying
+
+\section{Background Study}
+
+\subsection{The Nepal--China Freight Corridor}
+Two road corridors carry Nepal's overland trade with China (Figure~\ref{fig:corridor}). The
+\emph{Rasuwagadhi corridor} runs from Gyirong (Kerung) in Tibet across the border bridge at
+Rasuwagadhi, through the Trishuli gorge to Syafrubesi and Dhunche, and then down the Pasang Lhamu
+Highway via Trishuli and Galchhi to Kathmandu. The \emph{Tatopani corridor} runs from Zhangmu
+through the Bhote Koshi gorge on the Araniko Highway. Both are narrow mountain roads with steep
+gradients, hairpin bends and long stretches inside deep gorges, and both are regularly closed by
+monsoon landslides and floods.
+
+A typical import passes through the following milestones: departure from the Chinese hub, arrival
+at the border dry port, customs inspection and clearance on the Nepali side (with the customs
+declaration known locally as the \emph{Pragyapan Patra}), often a change of truck, and arrival at the
+destination, such as the Chobhar Dry Port in Kathmandu. The longest and least predictable step is
+usually the customs hold, which ranges from a few hours to several days.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=6mm and 6mm,
+  stop/.style={draw=series1, fill=boxfill, rounded corners=2pt, align=center, font=\footnotesize,
+               minimum height=9mm, text width=24mm, line width=0.6pt},
+  port/.style={stop, draw=series2, fill=series2!10},
+  arr/.style={-{Stealth[length=2mm]}, line width=0.8pt, inkmuted},
+  lab/.style={font=\scriptsize\itshape, text=inkmuted}]
+  \node[stop] (ky) {Gyirong / Kerung\\(Tibet, China)};
+  \node[port, right=of ky] (rg) {Rasuwagadhi\\dry port \& customs};
+  \node[stop, right=of rg] (dh) {Syafrubesi -- Dhunche\\Pasang Lhamu Hwy};
+  \node[stop, right=of dh] (kt) {Kathmandu\\(Chobhar Dry Port)};
+  \node[stop, below=10mm of ky] (zm) {Zhangmu\\(Tibet, China)};
+  \node[port, right=of zm] (tp) {Tatopani\\dry port \& customs};
+  \node[stop, right=of tp] (ar) {Bhote Koshi gorge\\Araniko Hwy};
+  \draw[arr] (ky) -- (rg); \draw[arr] (rg) -- (dh); \draw[arr] (dh) -- (kt);
+  \draw[arr] (zm) -- (tp); \draw[arr] (tp) -- (ar); \draw[arr] (ar) -| (kt);
+  \node[lab, above=0.5mm of $(ky)!0.5!(rg)$] {border};
+  \node[lab, above=0.5mm of $(zm)!0.5!(tp)$] {border};
+\end{tikzpicture}
+\caption{The two road corridors of the Nepal--China trade route covered by the platform}
+\label{fig:corridor}
+\end{figure}
+
+\subsection{Supply-Chain Visibility Platforms}
+A visibility platform answers three questions for a consignment: \emph{where is it}, \emph{when
+will it arrive} and \emph{is anything wrong}. Positions come from IoT trackers fixed to the
+container or truck, or from the driver's phone, and are sent over the mobile network. Because
+coverage in the mountains is patchy, trackers buffer positions and upload them in batches when the
+signal returns. A server cleans the positions, stores them as a trajectory, detects events
+(geofence entry and exit, stops, deviations, temperature excursions) and predicts the arrival time.
+Users see a live map, a timeline of milestones and alerts. Trajectory data mining provides the
+techniques for most of these steps \cite{zheng2015}.
+
+\subsection{GPS Errors in Mountain Terrain}
+A GNSS receiver estimates its position from the ranges to several satellites. In open sky the
+horizontal error of a consumer receiver is a few metres. In a deep gorge, the canyon walls block
+much of the sky (poor satellite geometry) and reflect signals, so the receiver measures paths that
+are longer than the direct ray. This \emph{multipath} error appears as sudden jumps of hundreds of
+metres, often to the other side of the river, and the altitude is affected even more than the
+horizontal position \cite{groves2013}. A tracking system on the Pasang Lhamu or Araniko highway must
+therefore filter the fixes before using them for distances, speeds or geofence decisions.
+
+\subsection{Distances on the Earth}
+Positions are stored as WGS84 latitude and longitude. The great-circle distance on a sphere of radius
+$R = 6\,371$~km is given by the haversine formula \cite{sinnott1984}, which is numerically stable for
+the short distances between consecutive fixes:
+\begin{equation}
+  d = 2R\arcsin\sqrt{\sin^2\frac{\Delta\varphi}{2} + \cos\varphi_1\cos\varphi_2\sin^2\frac{\Delta\lambda}{2}},
+  \label{eq:haversine}
+\end{equation}
+where $\varphi$ is latitude and $\lambda$ longitude in radians. Vincenty's iterative method
+\cite{vincenty1975} solves the same problem on the WGS84 ellipsoid with sub-millimetre accuracy, at a
+higher computational cost. PostGIS offers both families as \texttt{ST\_DistanceSphere} and
+\texttt{ST\_DistanceSpheroid} \cite{postgis}.
+
+\section{Literature Review}
+Kalman \cite{kalman1960} introduced the recursive minimum-variance estimator for linear systems
+with Gaussian noise, which became the standard tool for vehicle tracking. For non-linear
+measurement models, the Extended Kalman Filter linearises the model around the current estimate
+\cite{welch2006}. Bar-Shalom et al.\ \cite{barshalom2001} describe the constant-velocity
+white-noise-acceleration motion model and the chi-square \emph{validation gate} that rejects
+measurements whose innovation is statistically implausible. These are the two building blocks of the
+GPS filter used here. Huber \cite{huber1964} showed that down-weighting large residuals instead of
+trusting or discarding them outright gives estimators that are robust to outliers.
+
+Quddus et al.\ \cite{quddus2007} reviewed map-matching algorithms and showed that methods using
+topology and trajectory history outperform simple nearest-road snapping. Newson and Krumm
+\cite{newson2009} formulated map matching as a Hidden Markov Model whose hidden states are road
+segments. The emission probability falls with the distance from the fix to the segment, and the
+transition probability falls with the difference between the great-circle and the routed distance.
+The model remains accurate for noisy and sparse fixes. The Open Source Routing Machine (OSRM)
+\cite{luxen2011} implements this model in its \texttt{match} service on top of OpenStreetMap data.
+
+For arrival-time prediction, Chen and Guestrin \cite{chen2016} introduced XGBoost, a regularised
+gradient-boosted tree system that handles non-linear interactions between heterogeneous features.
+Balster et al.\ \cite{balster2020} showed that machine-learning ETA models built on such features
+outperform static schedules in intermodal freight transport, where waiting times at terminals
+dominate.
+
+For security, Chandola et al.\ \cite{chandola2009} surveyed anomaly detection and stressed that
+labelled anomalies are rare, which favours unsupervised methods. Liu et al.\ \cite{liu2008}
+proposed the Isolation Forest, which isolates anomalies with few random splits. It runs in linear
+time and needs only normal data for training. Ester et al.\ \cite{ester1996} proposed DBSCAN,
+which finds clusters of arbitrary shape without a preset number of clusters and labels sparse
+points as noise. This makes it a natural choice for finding places where vehicles stop.
+Table~\ref{tab:literature} summarises these works and how each is used in this seminar.
+
+\begin{table}[H]
+\centering
+\caption{Summary of reviewed works and their use in this seminar}
+\label{tab:literature}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}p{2.9cm}p{2.6cm}X X@{}}
+\toprule
+\textbf{Work} & \textbf{Technique} & \textbf{Contribution} & \textbf{Use in this seminar} \\
+\midrule
+Kalman (1960) \cite{kalman1960} & Kalman filter & Recursive optimal state estimation & Core of the GPS filter \\
+Bar-Shalom et al.\ (2001) \cite{barshalom2001} & Motion models, gating & Constant-velocity model, chi-square gate & Process model and spike rejection \\
+Huber (1964) \cite{huber1964} & Robust estimation & Down-weighting of large residuals & Soft gate in the EKF update \\
+Quddus et al.\ (2007) \cite{quddus2007} & Map-matching review & Topological methods beat snapping & Choice of an HMM matcher \\
+Newson \& Krumm (2009) \cite{newson2009} & HMM map matching & Viterbi path over road segments & Road alignment via OSRM \\
+Luxen \& Vetter (2011) \cite{luxen2011} & OSRM & Fast routing and matching on OSM & Map-matching service \\
+Chen \& Guestrin (2016) \cite{chen2016} & XGBoost & Scalable gradient-boosted trees & ETA regressor \\
+Balster et al.\ (2020) \cite{balster2020} & ML ETA for freight & Terminal waiting dominates ETA error & Customs feature in the ETA \\
+Liu et al.\ (2008) \cite{liu2008} & Isolation Forest & Unsupervised anomaly isolation & Behavioural anomaly score \\
+Ester et al.\ (1996) \cite{ester1996} & DBSCAN & Density clustering with noise & Stop-hotspot analysis \\
+Vincenty (1975) \cite{vincenty1975} & Ellipsoidal geodesics & Accurate WGS84 distances & Reference for corridor distances \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Methodology}
+Every GPS fix that reaches the server passes through the same chain of algorithms
+(Figure~\ref{fig:pipeline} in Section~\ref{sec:implementation}). This section describes each step,
+and then the simulation used to evaluate them.
+
+\subsection{GPS Denoising with an Extended Kalman Filter}
+\label{sec:ekf}
+\textbf{State and motion model.} The filter keeps one state per device,
+\begin{equation}
+  \mathbf{x} = [\varphi,\ \lambda,\ v_\varphi,\ v_\lambda]^\top ,
+\end{equation}
+latitude, longitude and their rates in degrees per second. Between two fixes $\Delta t$ seconds apart
+the truck is assumed to move at constant velocity, disturbed by white-noise acceleration with standard
+deviation $\sigma_a$:
+\begin{equation}
+  \mathbf{x}_k = \mathbf{F}\mathbf{x}_{k-1} + \mathbf{w}_k,\qquad
+  \mathbf{F} = \begin{bmatrix} \mathbf{I}_2 & \Delta t\,\mathbf{I}_2 \\ \mathbf{0} & \mathbf{I}_2 \end{bmatrix},\qquad
+  \mathbf{Q} = \sigma_a^2\begin{bmatrix} \frac{\Delta t^4}{4} & \frac{\Delta t^3}{2} \\[2pt] \frac{\Delta t^3}{2} & \Delta t^2 \end{bmatrix}
+  \otimes \operatorname{diag}\!\left(m_\varphi^{-2}, m_\lambda^{-2}\right),
+\end{equation}
+where $m_\varphi$ and $m_\lambda$ are the metres per degree of latitude and longitude at the current
+latitude. One degree of longitude is only about 98~km at $28^\circ$N, so converting the metric noise
+per axis keeps the filter consistent. The prediction step is
+$\hat{\mathbf{x}}^- = \mathbf{F}\hat{\mathbf{x}}$ and $\mathbf{P}^- = \mathbf{F}\mathbf{P}\mathbf{F}^\top + \mathbf{Q}$.
+
+\textbf{Measurement model.} The receiver reports position and, when available, ground speed $s$:
+\begin{equation}
+  h(\mathbf{x}) = \begin{bmatrix} \varphi \\ \lambda \\ \sqrt{(v_\varphi m_\varphi)^2 + (v_\lambda m_\lambda)^2} \end{bmatrix},\qquad
+  \mathbf{H} = \frac{\partial h}{\partial \mathbf{x}} =
+  \begin{bmatrix} 1 & 0 & 0 & 0 \\ 0 & 1 & 0 & 0 \\ 0 & 0 & \frac{a\,m_\varphi}{s} & \frac{b\,m_\lambda}{s} \end{bmatrix},
+\end{equation}
+with $a = v_\varphi m_\varphi$, $b = v_\lambda m_\lambda$ and $s=\sqrt{a^2+b^2}$. The speed row is
+non-linear in the state, which is why an \emph{extended} filter is needed: it is linearised with its
+Jacobian at the predicted state. The update is the standard one,
+\begin{equation}
+  \mathbf{y} = \mathbf{z} - h(\hat{\mathbf{x}}^-),\quad
+  \mathbf{S} = \mathbf{H}\mathbf{P}^-\mathbf{H}^\top + \mathbf{R},\quad
+  \mathbf{K} = \mathbf{P}^-\mathbf{H}^\top\mathbf{S}^{-1},\quad
+  \hat{\mathbf{x}} = \hat{\mathbf{x}}^- + \mathbf{K}\mathbf{y},
+\end{equation}
+and the covariance is updated in Joseph form,
+$\mathbf{P} = (\mathbf{I}-\mathbf{K}\mathbf{H})\mathbf{P}^-(\mathbf{I}-\mathbf{K}\mathbf{H})^\top + \mathbf{K}\mathbf{R}\mathbf{K}^\top$,
+which keeps it symmetric and positive definite under rounding. $\mathbf{R}$ uses the accuracy
+reported by the device (at least 5~m).
+
+\textbf{Outlier handling.} Multipath spikes are handled by four tests on the position innovation
+$\mathbf{y}_p$ with covariance $\mathbf{S}_p$:
+\begin{enumerate}
+  \item \emph{Statistical gate.} The squared Mahalanobis distance $d^2 = \mathbf{y}_p^\top\mathbf{S}_p^{-1}\mathbf{y}_p$
+        follows a chi-square distribution with two degrees of freedom. A fix with
+        $d^2 > \chi^2_{2,\,0.999} = 13.82$ is rejected and the filter coasts on its prediction
+        \cite{barshalom2001}.
+  \item \emph{Robust (Huber-style) weighting.} A fix with $5.99 < d^2 \le 13.82$ (between the 95\% and
+        99.9\% quantiles) is accepted with its noise inflated, $\mathbf{R} \leftarrow \mathbf{R}\,d^2/5.99$
+        \cite{huber1964}. A surprising fix then moves the estimate less, so it cannot drag the velocity.
+  \item \emph{Manoeuvre bound.} A loaded truck on a mountain road cannot leave its predicted path by
+        more than $\tfrac12 a_{\max}\Delta t^2$. A fix is rejected if
+        $\lVert\mathbf{y}_p\rVert > \tfrac12 a_{\max}\Delta t^2 + 3\sqrt{\sigma^2 + \sigma_p^2}$, with
+        $a_{\max} = 1.5$~m/s$^2$ and $\sigma_p$ the predicted position uncertainty. Unlike the
+        statistical gate, this physical bound does not widen when the velocity is uncertain.
+  \item \emph{Speed gate.} A fix that implies travel faster than 120~km/h since the last estimate is
+        rejected.
+\end{enumerate}
+If the filter rejects three fixes in a row that are consistent \emph{with each other}, the filter is
+wrong, not the receiver (for example after leaving a tunnel). The filter then re-locks onto the
+newest fix, with the velocity implied by the rejected chain. It is also restarted after five
+rejections or a gap of more than 10 minutes. Altitude is filtered separately by a scalar
+random-walk Kalman filter with a $4\sigma$ gate. The process noise $\sigma_a = 0.5$~m/s$^2$ was chosen
+by a parameter sweep. It is the lowest value that follows 35~m-radius hairpins without false
+rejections. The filter state of each device is stored in Redis, so consecutive HTTP requests continue
+the same filter.
+
+\subsection{Road Alignment with HMM Map Matching}
+The filtered positions are snapped to the road with the OSRM \texttt{match} service, which
+implements the Newson--Krumm HMM \cite{newson2009}. For a fix $z_t$ and a candidate road position
+$x_{t,i}$, the emission and transition probabilities are
+\begin{equation}
+  p(z_t \mid r_i) = \frac{1}{\sqrt{2\pi}\sigma_z}\, e^{-\frac12\left(\lVert z_t - x_{t,i}\rVert / \sigma_z\right)^2},\qquad
+  p(r_i \to r_j) = \frac{1}{\beta}\, e^{-\left| \lVert z_t - z_{t+1}\rVert_{\text{gc}} - \lVert x_{t,i} - x_{t+1,j}\rVert_{\text{route}} \right| / \beta},
+\end{equation}
+and the Viterbi algorithm finds the most likely sequence of road positions. Because the HMM needs
+context, the last few filtered points of each device are kept in Redis and sent with every request.
+Only the snapped position of the newest point is used. If OSRM is not configured or does not
+respond, the system uses the filtered position and waits for a cool-down period before retrying, so
+ingestion is never blocked.
+
+\subsection{Geofencing and Milestones}
+Ports, customs yards, the origin, the destination and rest areas are stored as WGS84 polygons
+(SRID 4326) in PostGIS. For each fix, \texttt{ST\_Within(point, boundary)} finds the zones that
+contain it. A GIST (R-tree) index first prunes candidates by bounding box, and the exact test is the
+ray-casting (crossing-number) algorithm: a ray from the point crosses the polygon boundary an odd
+number of times if and only if the point is inside. The set of zones the shipment was in at its
+previous fix is kept in Redis. Set differences give the entered and exited zones, which are turned
+into milestone events and status changes (Table~\ref{tab:transitions}).
+
+\begin{table}[H]
+\centering
+\caption{Geofence transitions, milestone events and shipment status changes}
+\label{tab:transitions}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Zone type} & \textbf{On enter} & \textbf{On exit} & \textbf{Status change} \\
+\midrule
+Origin        & Entered geofence     & Exited geofence  & Created $\to$ In transit (on exit) \\
+Border port   & Entered port         & Exited geofence  & -- \\
+Customs yard  & Entered port         & Exited customs   & $\to$ At customs / $\to$ In transit \\
+Destination   & Arrived at destination & Exited geofence & $\to$ Delivered (final) \\
+Rest area     & Entered geofence     & Exited geofence  & -- (sanctioned stop) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The remaining distance is the length of the planned route after the point on it that is closest to
+the truck, computed with PostGIS linear referencing. Step distances use the haversine formula
+(Equation~\ref{eq:haversine}).
+
+\subsection{Arrival-Time Prediction with XGBoost}
+The ETA is predicted by a gradient-boosted regression-tree ensemble \cite{chen2016}. The prediction
+is a sum of $K$ trees, $\hat{y} = \sum_{k=1}^{K} f_k(\mathbf{u})$, trained to minimise the regularised
+objective
+\begin{equation}
+  \mathcal{L} = \sum_i \left(y_i - \hat{y}_i\right)^2 + \sum_k \left(\gamma T_k + \tfrac12\eta\lVert w_k\rVert^2\right),
+\end{equation}
+where $T_k$ is the number of leaves and $w_k$ the leaf weights of tree $k$. The feature vector
+$\mathbf{u}$ contains the remaining distance (km), the filtered current speed (km/h), the mean road
+gradient ahead (\%), a monsoon flag (June to September) and a flag that customs clearance is still
+pending. The model uses 400 trees of depth 6 with learning rate 0.05 and subsampling 0.9.
+
+Until enough real trips are logged, the model is trained on 20,000 synthetic samples that encode
+corridor knowledge. Free-flow truck speed falls with gradient and monsoon. The current speed only
+matters over the next $\sim$20~km. Drivers take a 30-minute break every four hours of driving.
+Customs holds are log-normal with a median of five hours. The risk of a landslide blockage grows with
+distance, gradient and monsoon. Every fix of a delivered shipment later becomes a labelled real
+sample (target: minutes until arrival), and the model can be retrained with these samples weighted
+more heavily. The baseline for comparison is the naive estimate \emph{remaining distance $\div$
+current speed}.
+
+\subsection{Anomaly Detection: Rules and Isolation Forest}
+Two detectors run on every filtered fix. \textbf{Deterministic rules} encode the operator's
+service-level rules and are fully explainable:
+\begin{itemize}
+  \item \emph{Unscheduled long stop}: the truck stays within 150~m of a stop anchor below 3~km/h for
+        more than 2~hours while outside every geofence (ports, customs yards and rest areas are
+        sanctioned stops).
+  \item \emph{Route deviation}: the distance to the planned corridor exceeds 500~m for three consecutive
+        fixes, with hysteresis (re-armed only after returning within 60\% of the threshold).
+  \item \emph{Tamper}: the container's light sensor reports the door opening outside the origin,
+        customs or destination zones.
+\end{itemize}
+The \textbf{Isolation Forest} \cite{liu2008} (200 trees, contamination 1\%) scores the behaviour vector
+$[\,v,\ \log(1+t_{\text{stop}}),\ \log(1+d_{\text{route}}),\ \sin h,\ \cos h\,]$, where $h$ is the hour
+of the day in Nepal time mapped to an angle. The anomaly score of a point $\mathbf{u}$ is
+\begin{equation}
+  s(\mathbf{u}, n) = 2^{-\,\mathbb{E}[h(\mathbf{u})]/c(n)},\qquad c(n) = 2H(n-1) - \frac{2(n-1)}{n},
+\end{equation}
+where $h(\mathbf{u})$ is the path length needed to isolate $\mathbf{u}$ in a random tree and $H$ is the
+harmonic number. Anomalies are isolated in few splits, so their score is close to 1. The forest is
+trained only on synthetic \emph{normal} behaviour: daytime driving near the route and short stops.
+The \textbf{hybrid} decision used by the platform raises an alert when a rule fires, or when a
+\emph{softer} situation (a stop of at least 1~hour or a sustained deviation of at least 250~m) is also
+an outlier for the forest, such as a one-hour stop at 2~a.m.
+
+\subsection{Cold-Chain Monitoring with Hysteresis}
+For refrigerated containers, each shipment has a temperature band (for example 2--8~$^\circ$C for
+vaccines) and a humidity ceiling. A reading outside the band opens an \emph{excursion} and raises one
+alert. The excursion closes only when readings return inside the band by a margin of 0.5~$^\circ$C (or
+2\% humidity), so sensor noise around a limit does not produce a stream of alerts. Excursion state
+is kept in Redis, and readings that arrive late after an offline period are ignored.
+
+\subsection{Stop Hotspots with DBSCAN}
+Stopped fixes (speed below 3~km/h) from many trips are clustered with DBSCAN \cite{ester1996} using
+the haversine metric on latitude and longitude in radians, so that the neighbourhood radius
+$\varepsilon$ is a true ground distance. A point with at least \textit{minPts} neighbours within
+$\varepsilon$ is a core point, clusters grow from core points, and isolated stops are labelled noise.
+The defaults are $\varepsilon = 150$~m and \textit{minPts} $= 5$. Each cluster is labelled
+\emph{sanctioned} if it lies in a geofence (port, customs yard) or \emph{unscheduled} otherwise.
+Unscheduled hotspots point to landslide-prone stretches, check-posts or informal stops.
+
+\subsection{Evaluation Design}
+\label{sec:evaluation-design}
+No real truck data was available, so each algorithm was evaluated on reproducible simulated data
+(the script \texttt{scripts/evaluate.py} is seeded and produces identical numbers on every run):
+\begin{itemize}
+  \item \textbf{GPS filter.} 30 trips of three hours each along the Rasuwagadhi corridor geometry,
+        with a fix every 10~s. Speed varies between 15 and 43~km/h with random stops of 1--10 minutes.
+        Fixes have Gaussian noise ($\sigma = 12$~m), and 4\% of them are multipath spikes of 150--1000~m
+        in a random direction. The filter is compared with the raw fixes and with a causal five-point
+        moving average.
+  \item \textbf{Distances.} Haversine and Vincenty lengths of both corridor polylines.
+  \item \textbf{ETA.} An 80/20 split of 20,000 synthetic samples, and a hold-out from simulated
+        delivered trips replayed through the full pipeline.
+  \item \textbf{Anomalies.} 3,000 normal samples and 200 samples for each of five labelled abnormal
+        scenarios.
+  \item \textbf{DBSCAN.} Three known stop hotspots (385 stopped fixes) mixed with 150 random isolated
+        stops, clustered with $\varepsilon$ from 25 to 600~m.
+\end{itemize}
+Position error is the haversine distance between the estimate and the true position. ETA error is
+reported as mean absolute error (MAE), root mean square error (RMSE) and the coefficient of
+determination $R^2$.
+
+\section{Implementation}
+\label{sec:implementation}
+
+\subsection{Implementation Tools}
+The platform was built with open-source tools only (Table~\ref{tab:tools}). The whole stack runs
+with one Docker Compose command, or manually on Linux, macOS or Windows.
+
+\begin{table}[H]
+\centering
+\caption{Implementation tools and technologies}
+\label{tab:tools}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}p{3.6cm}X@{}}
+\toprule
+\textbf{Layer} & \textbf{Tools} \\
+\midrule
+Language / runtime    & Python 3.11, TypeScript 5, Node.js 20 \\
+Web API               & FastAPI 0.115 (REST, WebSocket, OpenAPI/Swagger), Uvicorn, Pydantic v2 \\
+Database              & PostgreSQL 16 with PostGIS 3.4, SQLAlchemy 2.0 (async), GeoAlchemy2, Alembic migrations \\
+Cache and messaging   & Redis 7 (filter state, geofence state, publish/subscribe for live updates) \\
+Algorithms and ML     & NumPy, XGBoost 2.1, scikit-learn 1.5 (Isolation Forest, DBSCAN), OSRM (map matching) \\
+Security              & JSON Web Tokens, bcrypt password hashing, per-device ingest key \\
+Front end             & Next.js 15, React 19, Tailwind CSS 4, SWR, Leaflet with OpenStreetMap tiles, openapi-fetch \\
+Testing               & pytest (with coverage), Vitest with Testing Library, Playwright (Chrome, desktop and phone) \\
+Deployment            & Docker, Docker Compose, Git and GitHub \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{System Architecture}
+Figure~\ref{fig:architecture} shows the architecture. IoT trackers and the driver's phone send fixes
+over HTTPS to the FastAPI back end, either one at a time or in batches after an offline period. The
+back end runs the tracking pipeline, stores trajectories and events in PostGIS, keeps fast-changing
+state in Redis and publishes every processed fix on a Redis channel for the shipment. A WebSocket
+endpoint relays that channel to the browsers that are watching the shipment, so the map and
+timeline update without reloading. The Next.js web app reads everything else through the REST API,
+whose generated OpenAPI description is also the typed contract for the front end.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=series1, fill=boxfill, rounded corners=2pt, align=center, font=\footnotesize,
+              minimum height=11mm, text width=27mm, line width=0.6pt},
+  store/.style={box, draw=inkmuted, fill=gridgray!60},
+  ext/.style={box, draw=series2, fill=series2!10},
+  arr/.style={-{Stealth[length=2mm]}, line width=0.7pt, inkmuted},
+  biarr/.style={{Stealth[length=2mm]}-{Stealth[length=2mm]}, line width=0.7pt, inkmuted},
+  lab/.style={font=\scriptsize, text=inkmuted, align=center}]
+  % columns: devices (x=0), back end (x=5.4), storage (x=10.6)
+  \node[ext] (iot)   at (0, 1.1)  {IoT tracker\\(GPS, temp., door)};
+  \node[ext] (phone) at (0,-1.1)  {Driver web app\\(phone GPS, offline queue)};
+  \node[box, text width=31mm, minimum height=36mm] (api) at (5.4,0) {};
+  \node[font=\footnotesize\bfseries, anchor=north] at ($(api.north)+(0,-1mm)$) {FastAPI back end};
+  \node[font=\scriptsize, align=left, anchor=north] at ($(api.north)+(0,-6mm)$)
+    {REST API \texttt{/api/v1}\\ Telemetry ingest\\ Tracking pipeline\\ JWT \& role scopes\\ WebSocket relay};
+  \node[store] (pg)    at (10.6, 1.1) {PostgreSQL + PostGIS\\(shipments, tracks,\\geofences, events)};
+  \node[store] (redis) at (10.6,-1.1) {Redis\\(filter state, pub/sub)};
+  \node[ext]   (osrm)  at (5.4, 3.2) {OSRM\\(HMM map matching)};
+  \node[box]   (web)   at (5.4,-3.4) {Next.js web app\\(dashboard, analytics, admin)};
+  \node[lab, text width=27mm] (users) at (0,-3.4) {SME owners, agents,\\administrators (browser)};
+  \draw[arr] (iot.east) -- node[lab, above] {HTTPS +\\device key} (iot.east -| api.west);
+  \draw[arr] (phone.east) -- node[lab, above] {HTTPS +\\JWT} (phone.east -| api.west);
+  \draw[biarr] (api.east |- pg.west) -- node[lab, above] {SQL} (pg.west);
+  \draw[biarr] (api.east |- redis.west) -- node[lab, above] {state, pub/sub} (redis.west);
+  \draw[biarr] (osrm) -- node[lab, right] {match} (api);
+  \draw[biarr] (web) -- node[lab, right] {REST + WebSocket} (api);
+  \draw[biarr] (users) -- (web);
+\end{tikzpicture}
+\caption{System architecture of the freight tracking platform}
+\label{fig:architecture}
+\end{figure}
+
+\subsection{Telemetry Pipeline}
+Figure~\ref{fig:pipeline} shows the processing of a single fix. The device is authenticated with its
+ingest key (trackers) or the driver's token (phone), and the fix is attached to the active leg of the
+shipment. Fixes that arrive late, for example after an offline upload, are stored but never rewind
+the filter or the event state. Each fix is stored with both its raw and its filtered position, which
+lets the dashboard show the raw track for comparison. On a laptop, the filter takes a median of
+53~\textmu s per fix, so the pipeline is limited by database round trips, not by the algorithms.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  pstep/.style={draw=series1, fill=boxfill, rounded corners=2pt, align=center, font=\footnotesize,
+               minimum height=11mm, text width=22mm, line width=0.6pt},
+  poutput/.style={pstep, draw=series2, fill=series2!10},
+  arr/.style={-{Stealth[length=2mm]}, line width=0.7pt, inkmuted},
+  node distance=5mm and 5mm]
+  \node[pstep] (in) {GPS fix\\(raw lat/lon, speed, sensors)};
+  \node[pstep, right=of in] (ekf) {Extended Kalman Filter\\(spike rejection)};
+  \node[pstep, right=of ekf] (hmm) {HMM map matching\\(OSRM)};
+  \node[pstep, right=of hmm] (db) {Store raw + filtered point};
+  \node[pstep, below=8mm of db] (geo) {Geofences\\(\texttt{ST\_Within})};
+  \node[pstep, left=of geo] (anom) {Anomaly rules +\\Isolation Forest};
+  \node[pstep, left=of anom] (cold) {Cold-chain\\excursions};
+  \node[pstep, left=of cold] (eta) {XGBoost ETA,\\remaining km};
+  \node[poutput, below=8mm of eta, text width=40mm, xshift=17mm] (pub) {Events, status, ETA $\to$ PostGIS;\\live update $\to$ Redis $\to$ WebSocket};
+  \draw[arr] (in) -- (ekf); \draw[arr] (ekf) -- (hmm); \draw[arr] (hmm) -- (db);
+  \draw[arr] (db) -- (geo); \draw[arr] (geo) -- (anom); \draw[arr] (anom) -- (cold); \draw[arr] (cold) -- (eta);
+  \draw[arr] (eta.south) -- (eta.south |- pub.north);
+\end{tikzpicture}
+\caption{Processing of one telemetry fix by the tracking pipeline}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Data Model}
+Table~\ref{tab:datamodel} lists the main tables. All geometry is stored in WGS84 (SRID 4326) with
+spatial indexes, and every schema change is a versioned Alembic migration.
+
+\begin{table}[H]
+\centering
+\caption{Main database tables}
+\label{tab:datamodel}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}p{3.3cm}X@{}}
+\toprule
+\textbf{Table} & \textbf{Contents} \\
+\midrule
+\texttt{companies}       & Importers, exporters, forwarders and clearing agents \\
+\texttt{users}           & Admins, SME owners, agents and drivers with role, company and preferred language \\
+\texttt{devices}         & IoT trackers and phones, their owner company and last contact \\
+\texttt{shipments}       & Tracking code, cargo, origin and destination, planned route (line), status, customs
+                           declaration number, cold-chain limits, latest ETA \\
+\texttt{shipment\_legs}  & Truck, driver and device for each part of the journey (e.g.\ Chinese and Nepali truck) \\
+\texttt{telemetry\_logs} & Raw and filtered point, speed, altitude, battery, temperature, humidity, offline-sync flag, recorded and received time \\
+\texttt{geofences}       & Named polygons with a zone type (origin, border port, customs yard, destination, rest area) \\
+\texttt{alert\_events}   & Milestones and alerts with time, location, zone and details \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{API and Security}
+The REST API has 41 operations on 29 paths, grouped into authentication, shipments and legs,
+telemetry, the driver's assignments, alerts, analytics, geofences, devices, companies and users.
+Every operation declares a summary, a description, a response model and its error responses, and the
+interactive Swagger page (\texttt{/api/v1/docs}) serves as the contract between back end and front
+end. Users sign in with a phone number and password and receive a JSON Web Token. Row-level access is
+enforced in every query: an SME owner sees only the company's shipments, a clearing agent only the
+shipments it clears, a driver only the assigned legs, and an administrator everything. Trackers,
+which cannot log in, send a per-device ingest key.
+
+\subsection{User Interface}
+The web app has a dashboard with summary tiles, a searchable shipment list and a live alert feed
+(Figure~\ref{fig:screen-dashboard}). The shipment page shows the filtered track on an OpenStreetMap
+map, the ETA, the legs and a timeline of milestones and alerts (Figure~\ref{fig:screen-shipment}).
+The analytics page shows the DBSCAN stop hotspots and customs dwell times
+(Figure~\ref{fig:screen-analytics}). The administration area manages geofences (drawn on the map),
+devices, companies and users. Drivers use a phone-sized web app (Figure~\ref{fig:screen-driver}) that
+sends the phone's GPS position and queues fixes on the phone while offline, uploading them in batches
+when the signal returns. The interface is available in English, Nepali and Chinese, so the Chinese
+driver of the first leg, the Nepali driver and the Kathmandu importer can all use it.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/screen_dashboard.jpg}
+\caption{Dashboard with summary tiles, shipment list and live alert feed}
+\label{fig:screen-dashboard}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/screen_shipment.jpg}
+\caption{Shipment page of a simulated delivered trip: filtered track, ETA, legs and milestone timeline}
+\label{fig:screen-shipment}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[b]{0.66\linewidth}
+  \includegraphics[width=\linewidth]{figures/screen_analytics.jpg}
+  \caption{Corridor analytics: DBSCAN stop hotspots and customs dwell time}
+  \label{fig:screen-analytics}
+\end{minipage}\hfill
+\begin{minipage}[b]{0.28\linewidth}
+  \includegraphics[width=\linewidth]{figures/screen_driver.jpg}
+  \caption{Driver web app on a phone}
+  \label{fig:screen-driver}
+\end{minipage}
+\end{figure}
+
+\subsection{Testing}
+The system is tested at three levels (Table~\ref{tab:tests}). Back-end tests run against a real
+PostGIS database and Redis, each in a transaction that is rolled back afterwards. They cover every
+algorithm, every API endpoint, including its permission rules, and the WebSocket channel. Front-end
+unit tests cover the API client, formatting, translations, the offline queue and components.
+End-to-end tests drive Chrome through complete user flows on a desktop and an emulated phone,
+including a driver whose emulated GPS position moves, whose fixes are queued while the phone is
+offline, and are uploaded when the connection returns.
+
+\begin{table}[H]
+\centering
+\caption{Automated tests}
+\label{tab:tests}
+\small
+\begin{tabularx}{\linewidth}{@{}llrX@{}}
+\toprule
+\textbf{Level} & \textbf{Tool} & \textbf{Tests} & \textbf{Scope} \\
+\midrule
+Back end (unit + API) & pytest           & 105 & Algorithms, endpoints, permissions, WebSocket; 98\% line coverage \\
+Front end (unit)      & Vitest           & 67  & API client, i18n, offline queue, components \\
+End to end            & Playwright       & 27  & Login, shipments, administration, driver app (desktop + phone) \\
+\midrule
+\textbf{Total}        &                  & \textbf{199} & All passing \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Findings and Result}
+All numbers below come from the evaluation script described in Section~\ref{sec:evaluation-design}.
+The plotted data is in the \texttt{data/} folder of this report.
+
+\subsection{GPS Denoising}
+Table~\ref{tab:ekf} compares the position error of the raw fixes, a five-point moving average and the
+Extended Kalman Filter over 30 simulated trips (32,221 fixes, of which 1,313 are multipath spikes).
+
+\begin{table}[H]
+\centering
+\caption{Position error on 30 simulated corridor trips (metres)}
+\label{tab:ekf}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Method} & \textbf{Mean} & \textbf{RMSE} & \textbf{95th percentile} & \textbf{Maximum} \\
+\midrule
+Raw GPS                         & 38.2  & 129.1 & 36.8  & 1,001.9 \\
+Moving average (5 fixes)        & 146.0 & 159.6 & 239.5 & 923.0 \\
+\textbf{Extended Kalman Filter} & \textbf{15.6} & \textbf{24.3} & \textbf{30.3} & 1,059.4 \\
+\midrule
+Raw GPS, clean fixes only       & 15.1  & 17.0  & 29.4  & 54.6 \\
+EKF, clean fixes only           & 14.6  & 21.6  & 27.7  & 1,059.4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The filter reduced the RMSE by 81\%, from 129.1~m to 24.3~m. It rejected 99.1\% of the spikes, while
+only 0.09\% of the good fixes were wrongly rejected. Its speed estimate, obtained from positions alone,
+had a mean absolute error of 5.7~km/h. The moving average performed worst: a spike is averaged into
+five consecutive outputs instead of being removed, and the window lags 20~s behind a moving truck.
+Figure~\ref{fig:ekf-track} shows a 3.5-minute part of one trip with two consecutive spikes. The
+raw fixes jump by 940~m and then 370~m, while the filtered track stays on the road.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[report, width=0.9\linewidth, height=9.5cm, axis equal image,
+    xlabel={East of trip start (m)}, ylabel={North of trip start (m)}, xtick distance=400, ytick distance=200,
+    legend columns=4, legend style={at={(0.5,-0.16)}, anchor=north, /tikz/every even column/.append style={column sep=8pt}},
+    scaled ticks=false, xticklabel style={/pgf/number format/.cd, 1000 sep={}},
+    yticklabel style={/pgf/number format/.cd, 1000 sep={}}]
+  \addplot[inkmuted, dashed, line width=0.8pt,
+           skip coords between index={0}{72}, skip coords between index={93}{200}]
+    table[x=true_e, y=true_n, col sep=comma] {data/ekf_track.csv};
+  \addlegendentry{True path}
+  \addplot[only marks, mark=*, mark size=2.1pt, inkmuted, mark options={fill=inkmuted!60, draw=white, line width=0.3pt},
+           skip coords between index={0}{72}, skip coords between index={93}{200},
+           y filter/.expression={\thisrow{spike}==1 ? nan : y}]
+    table[x=raw_e, y=raw_n, col sep=comma] {data/ekf_track.csv};
+  \addlegendentry{Raw GPS fix}
+  \addplot[only marks, mark=x, mark size=3.2pt, critical, line width=1pt,
+           skip coords between index={0}{72}, skip coords between index={93}{200},
+           y filter/.expression={\thisrow{spike}==1 ? y : nan}]
+    table[x=raw_e, y=raw_n, col sep=comma] {data/ekf_track.csv};
+  \addlegendentry{Multipath spike}
+  \addplot[series1, line width=1.2pt,
+           skip coords between index={0}{72}, skip coords between index={93}{200}]
+    table[x=ekf_e, y=ekf_n, col sep=comma] {data/ekf_track.csv};
+  \addlegendentry{EKF estimate}
+\end{axis}
+\end{tikzpicture}
+\caption{Raw fixes, multipath spikes and the EKF estimate on part of a simulated trip (fix every 10 s)}
+\label{fig:ekf-track}
+\end{figure}
+
+On clean fixes alone, the filter is only slightly better than the raw position in mean and
+95th-percentile error (14.6 vs 15.1~m and 27.7 vs 29.4~m), because at one fix every 10~s there are few
+fixes to average. Its maximum error of 1,059~m comes from rare cases where a trip \emph{starts} with a
+spike: the filter has nothing to compare the first fix with, initialises on it, and needs three
+consistent fixes to re-lock. During development, the first version of the filter (statistical gate
+only) had a higher RMSE of 114~m. A 250~m spike could pass the gate, drag the velocity estimate to
+the speed limit and cause the following good fixes to be rejected one after another. The robust
+weighting, the manoeuvre bound and the fast re-lock described in Section~\ref{sec:ekf} removed this failure.
+A regression test now guards against it.
+
+\subsection{Distance Computation}
+Table~\ref{tab:geodesy} compares the spherical haversine distance with the ellipsoidal Vincenty
+distance along both corridors.
+
+\begin{table}[H]
+\centering
+\caption{Haversine and Vincenty lengths of the corridor polylines}
+\label{tab:geodesy}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Corridor} & \textbf{Haversine (km)} & \textbf{Vincenty (km)} & \textbf{Diff.\ (m)} & \textbf{Diff.\ (\%)} \\
+\midrule
+Rasuwagadhi -- Kathmandu & 80.386 & 80.225 & 161.0 & 0.200 \\
+Tatopani -- Kathmandu    & 87.214 & 87.202 & 11.8  & 0.014 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The largest relative difference on any single segment was 0.34\%. The Rasuwagadhi corridor runs
+mostly north--south, where the sphere and the ellipsoid differ most, and the Tatopani corridor runs
+more east--west. Haversine took 1.1~\textmu s per call and Vincenty 4.4~\textmu s. An error of at most
+0.34\% (about 270~m over 80~km) is far below the uncertainty of an ETA measured in hours, so the
+platform uses haversine for step distances and PostGIS geography functions for the stored routes.
+
+\subsection{Arrival-Time Prediction}
+Table~\ref{tab:eta} compares the XGBoost model with the distance-divided-by-speed baseline.
+
+\begin{table}[H]
+\centering
+\caption{ETA accuracy (minutes)}
+\label{tab:eta}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Data set} & \textbf{MAE} & \textbf{RMSE} & \textbf{$R^2$} & \textbf{Baseline MAE} \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{XGBoost model}} & \emph{dist.\,$\div$\,speed} \\
+Synthetic test set (4,000 samples)           & 112.7 & 199.5 & 0.703 & 244.0 \\
+Simulated delivered trips (376 samples)      & 53.0  & 70.5  & 0.854 & 1,062.7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On the synthetic test set, the model halved the baseline error. 54.2\% of its predictions were
+within one hour of the true remaining time and 69.4\% within two hours.
+Figure~\ref{fig:eta-scatter} shows why the baseline fails. It cannot see the customs hold, so for
+trucks still waiting at the border it predicts a few hours when the truth is ten or more. The baseline
+error on the simulated trips is even larger (1,063 minutes), because the replayed trips include long
+customs holds and landslide stops that the baseline cannot see. The model's error is smaller there than on the synthetic set because the replayed
+trips follow the same generator more closely, so this number should be read as a consistency check,
+not as real-world accuracy.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[report, height=7.5cm, width=0.82\linewidth,
+    xlabel={Actual remaining time (h)}, ylabel={Predicted remaining time (h)},
+    xmin=0, xmax=36, ymin=0, ymax=36, legend pos=north west,
+    legend style={fill=white, fill opacity=0.9, text opacity=1}]
+  \addplot[only marks, mark=*, mark size=1.1pt, series2, opacity=0.55]
+    table[x=actual_h, y=baseline_h, col sep=comma] {data/eta_scatter.csv};
+  \addlegendentry{Baseline (distance $\div$ speed)}
+  \addplot[only marks, mark=*, mark size=1.1pt, series1, opacity=0.7]
+    table[x=actual_h, y=xgb_h, col sep=comma] {data/eta_scatter.csv};
+  \addlegendentry{XGBoost}
+  \addplot[inkmuted, dashed, line width=0.8pt, domain=0:36] {x};
+  \addlegendentry{Perfect prediction}
+\end{axis}
+\end{tikzpicture}
+\caption{Predicted against actual remaining time for 400 test samples}
+\label{fig:eta-scatter}
+\end{figure}
+
+Figure~\ref{fig:eta-importance} shows the gain-based feature importance. The customs flag is the
+most important feature (0.51), followed by the remaining distance (0.25) and the monsoon flag (0.17).
+Figure~\ref{fig:eta-breakdown} shows that the model is better than the baseline in every condition,
+and that the remaining error is concentrated where the customs delay is still unknown.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[report, xbar, height=5cm, width=0.8\linewidth, bar width=9pt,
+    xlabel={Importance (gain share)}, xmin=0, xmax=0.6, ytick=data,
+    yticklabels={Remaining distance, Current speed, Road gradient, Monsoon season, Customs pending},
+    y dir=reverse, ymajorgrids=false,
+    nodes near coords, nodes near coords style={font=\footnotesize, text=black,
+      /pgf/number format/.cd, fixed, precision=2},
+    enlarge y limits=0.15]
+  \addplot[fill=series1, draw=none] table[x=importance, y expr=\coordindex, col sep=comma] {data/eta_importance.csv};
+\end{axis}
+\end{tikzpicture}
+\caption{XGBoost feature importance for the ETA model}
+\label{fig:eta-importance}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[report, ybar, height=6.5cm, bar width=9pt,
+    ylabel={Mean absolute error (min)}, ymin=0, ymax=470,
+    xtick=data, xticklabels from table={data/eta_breakdown.csv}{group},
+    xticklabel style={font=\footnotesize, text width=1.6cm, align=center},
+    xmajorgrids=false, enlarge x limits=0.08,
+    legend pos=north east, legend style={fill=white, fill opacity=0.9, text opacity=1}]
+  \addplot[fill=series1, draw=none] table[x expr=\coordindex, y=xgb, col sep=comma] {data/eta_breakdown.csv};
+  \addlegendentry{XGBoost}
+  \addplot[fill=series2, draw=none] table[x expr=\coordindex, y=baseline, col sep=comma] {data/eta_breakdown.csv};
+  \addlegendentry{Baseline}
+\end{axis}
+\end{tikzpicture}
+\caption{ETA error by condition on the synthetic test set}
+\label{fig:eta-breakdown}
+\end{figure}
+
+\subsection{Anomaly Detection}
+Table~\ref{tab:anomaly} shows the share of samples flagged by the rules, by the Isolation Forest alone
+and by the hybrid used in the platform.
+
+\begin{table}[H]
+\centering
+\caption{Share of samples flagged by each anomaly detector (\%)}
+\label{tab:anomaly}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Scenario} & \textbf{Samples} & \textbf{Rules} & \textbf{Isolation Forest} & \textbf{Hybrid} \\
+\midrule
+Normal driving and stops (false alarms) & 3,000 & 0.0   & 1.2  & 0.3 \\
+Long stop over 2 h, daytime             & 200   & 100.0 & 25.5 & 100.0 \\
+Stop of 1--2 h at night                 & 200   & 0.0   & 38.5 & 38.5 \\
+Stop of 1--2 h in daytime               & 200   & 0.0   & 23.5 & 23.5 \\
+Deviation over 500 m                    & 200   & 100.0 & 0.0  & 100.0 \\
+Deviation of 250--500 m                 & 200   & 0.0   & 0.0  & 0.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The rules catch every case they are written for and nothing else. The Isolation Forest alone missed
+three quarters of the long stops and all deviations, and raised 1.2\% false alarms. It learns
+unusual \emph{combinations} rather than large values of a single feature. The hybrid keeps the
+reliability of the rules and adds early warnings for suspicious stops: 38.5\% of one- to two-hour
+stops at night were flagged, against 23.5\% in daytime, at a false-alarm rate of only 0.3\%. Neither
+detector flagged deviations of 250--500~m. The forest was trained on data where the distance from the
+route varies little, so its model of normal behaviour does not depend on that feature. Catching smaller
+deviations needs either a lower rule threshold or training data that includes them.
+
+\subsection{Stop Hotspots}
+Figure~\ref{fig:dbscan} shows how many clusters DBSCAN found for different neighbourhood radii. From
+25~m to 300~m it found exactly the three true hotspots, with no spurious clusters, and placed their
+centres within 3.5--4.8~m of the truth. At 600~m the neighbourhood is large enough to join random
+isolated stops into seven spurious clusters, and the centre error grows to 9.9~m. The default radius
+of 150~m lies in the middle of the stable range.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[report, height=5.8cm, width=0.8\linewidth,
+    xlabel={Neighbourhood radius $\varepsilon$ (m)}, ylabel={Clusters found},
+    xmode=log, log basis x=10, xtick={25,50,100,150,300,600}, xticklabels={25,50,100,150,300,600},
+    ymin=0, ymax=11, legend pos=north west,
+    legend style={fill=white, fill opacity=0.9, text opacity=1}]
+  \addplot[series1, line width=1.5pt, mark=*, mark size=2.5pt, mark options={draw=white}]
+    table[x=eps, y=clusters, col sep=comma] {data/dbscan_eps.csv};
+  \addlegendentry{Clusters found}
+  \addplot[critical, line width=1.5pt, mark=square*, mark size=2.2pt, mark options={draw=white}]
+    table[x=eps, y=spurious, col sep=comma] {data/dbscan_eps.csv};
+  \addlegendentry{Spurious clusters}
+  \addplot[inkmuted, dashed, line width=0.8pt, domain=20:700, samples=2] {3};
+  \addlegendentry{True hotspots}
+\end{axis}
+\end{tikzpicture}
+\caption{DBSCAN sensitivity to the neighbourhood radius (minPts = 5)}
+\label{fig:dbscan}
+\end{figure}
+
+\subsection{Result Analysis}
+The evaluation supports the design choices of the platform:
+\begin{itemize}
+  \item \textbf{Filtering is essential in the gorges.} The robust EKF removed 99\% of multipath spikes
+        and cut the position RMSE by 81\%. A simple moving average made the track worse. Gating alone
+        was not enough at 10-second sampling. The physical manoeuvre bound and the fast re-lock were
+        needed to keep the filter stable.
+  \item \textbf{Customs time is the key to ETA.} The customs flag was the most important feature, and
+        modelling it halved the error compared with distance divided by speed. Most of the remaining
+        error is the unknown length of the customs hold.
+  \item \textbf{Rules and learning complement each other.} Rules give dependable, explainable alerts for
+        clear violations. The Isolation Forest adds context such as the time of day, and gating it with
+        soft thresholds keeps false alarms at 0.3\%.
+  \item \textbf{Spherical distances are sufficient.} Haversine differs from Vincenty by at most 0.34\% on
+        the corridor and is four times faster.
+  \item \textbf{DBSCAN is stable.} It recovered the bottlenecks over a twelve-fold range of radii,
+        so the default does not need fine-tuning.
+\end{itemize}
+All results come from simulated data. They show that the algorithms are correctly implemented and
+behave as designed under realistic noise, but the accuracy on real trucks must still be measured.

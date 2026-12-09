@@ -1,0 +1,4 @@
+method,mean,rmse,p95
+Raw GPS,38.2,129.1,36.8
+Moving average,146.0,159.6,239.5
+EKF,15.6,24.3,30.3

@@ -1,0 +1,80 @@
+% =====================================================================================
+\chapter{Introduction}
+\justifying
+
+\section{Introduction}
+Nepal is a landlocked country, and a large share of the consumer goods, machinery, solar
+equipment and raw materials used by its small and medium enterprises (SMEs) is imported from
+China. Over land, these goods travel from Chinese logistics hubs to the border at Kerung--Rasuwagadhi
+(Pasang Lhamu Highway via Syafrubesi and Dhunche) or Zhangmu--Tatopani (Araniko Highway), are held at
+the dry port while customs clearance is completed, and then travel to Kathmandu, where many
+containers are received at the Chobhar Dry Port. A single consignment therefore crosses two countries,
+several carriers and at least one customs regime, often changing trucks at the border.
+
+For an SME owner in Kathmandu, the container disappears from view during this journey. The status
+of a shipment is learnt by telephoning the driver or the clearing agent, delays at customs or
+landslide blockages on the mountain highways are discovered late, and there is no independent record
+of where the truck stopped or whether the container was opened. Large shippers use commercial
+telematics and visibility platforms, but these are priced and designed for international fleets,
+not for a Nepalese importer moving a few containers a month.
+
+Supply-chain visibility platforms combine positioning hardware, geospatial databases and data
+analytics to show where a consignment is, when it will arrive and whether anything unusual happened
+on the way \cite{zheng2015}. This seminar reviews the main techniques behind such platforms (GPS
+filtering, map matching, geofencing, arrival-time prediction and anomaly detection) and applies them
+in a working prototype, the \emph{Cross-Border Smart Freight Tracking and Visibility Platform},
+designed for the Nepal--China corridor and evaluated on simulated corridor trips.
+
+\section{Problem Statement}
+Nepalese importers and exporters face four related problems on the China corridor:
+\begin{enumerate}
+  \item \textbf{No live visibility.} Position and status are known only through phone calls, so
+        planning of warehouses, payments and onward delivery is based on guesses.
+  \item \textbf{Unreliable positions in mountain terrain.} Consumer GPS receivers in the deep river
+        gorges of the Trishuli and Bhote Koshi suffer multipath reflections from canyon walls that
+        produce jumps of hundreds of metres. Raw fixes cannot be trusted for distance, speed or
+        geofence decisions \cite{groves2013}.
+  \item \textbf{Unpredictable arrival times.} Transit time is dominated by customs holding time,
+        monsoon landslides and steep gradients, which a simple distance-divided-by-speed estimate
+        ignores.
+  \item \textbf{Cargo security and condition.} Unscheduled long stops, route deviations and door
+        openings go unnoticed, and temperature-sensitive goods such as medicines and dairy have no
+        cold-chain record.
+\end{enumerate}
+The research question of this seminar is therefore: \emph{which tracking and analytics techniques
+can turn noisy, intermittent position data from the Nepal--China corridor into reliable, real-time
+shipment visibility for SMEs, and how well do they perform on that corridor?}
+
+\section{Objectives}
+The objectives of this seminar are:
+\begin{itemize}
+  \item To review the techniques used for vehicle tracking and supply-chain visibility, namely
+        Kalman filtering, map matching, geofencing, machine-learning arrival-time prediction,
+        anomaly detection and spatial clustering.
+  \item To design and implement a working freight tracking platform for the Nepal--China corridor
+        with a web dashboard for SMEs and agents and a driver web app that works offline.
+  \item To evaluate each algorithm on reproducible simulated corridor data and report its accuracy
+        against a simple baseline.
+\end{itemize}
+
+\section{Scope and Limitations}
+\textbf{Scope.} The work covers the two road corridors from the Chinese border hubs (Gyirong/Kerung
+and Zhangmu) through Rasuwagadhi or Tatopani to Kathmandu. It includes the full software
+stack: telemetry ingestion from IoT trackers and phones, the algorithm pipeline, a REST and
+WebSocket API, a multilingual (English, Nepali, Chinese) web dashboard, an administration area for
+geofences, devices, companies and users, a driver app, and automated tests.
+
+\textbf{Limitations.}
+\begin{itemize}
+  \item The evaluation uses \emph{simulated} trips on the real corridor geometry with realistic noise,
+        spikes, customs holds and landslide stops. No measurements from real trucks were available
+        during the seminar period.
+  \item The ETA model and the Isolation Forest are trained on synthetic data that encodes corridor
+        knowledge. The platform can retrain them from delivered trips, but real accuracy is unknown
+        until enough real trips are logged.
+  \item Road-level map matching depends on a self-hosted OSRM server with OpenStreetMap data. When it
+        is absent, the system falls back to the filtered position.
+  \item There is no integration with Nepal Customs (ASYCUDA) or Chinese logistics systems. Customs
+        milestones are inferred from geofences, and the customs declaration (Pragyapan Patra) number is
+        entered by hand.
+\end{itemize}

@@ -1,0 +1,144 @@
+% =====================================================================================
+%  Seminar report: Cross-Border Smart Freight Tracking and Visibility Platform
+%  Overleaf: New Project -> Upload Project -> (zip of this folder). Compiler: pdfLaTeX.
+%  Main document: main.tex. Everything else is \input from the sub-folders.
+% =====================================================================================
+\documentclass[12pt,a4paper,oneside]{report}
+
+% ------------------------------------------------------------------ edit these details
+\newcommand{\ReportTitle}{Cross-Border Smart Freight Tracking and Visibility Platform for Nepalese Importers and Exporters}
+\newcommand{\AuthorName}{Milan Parajuli}
+\newcommand{\AuthorTitle}{Mr.}                  % used in the Letter of Approval
+\newcommand{\RollNo}{..........}                % e.g. 12345/081
+\newcommand{\SupervisorName}{Surya Bahadur Bam}
+\newcommand{\HodName}{..............................}  % Head of Department (leave dotted to sign by hand)
+\newcommand{\Department}{Department of Information Technology}
+\newcommand{\Campus}{Bhaktapur Multiple Campus}
+\newcommand{\CampusPlace}{Bhaktapur}
+\newcommand{\Degree}{Masters Degree in Information Technology (MIT)}
+\newcommand{\DegreeShort}{Masters in Information Technology}
+\newcommand{\Semester}{2\textsuperscript{nd} semester}
+% -------------------------------------------------------------------------------------
+
+% ---------- fonts, language, layout
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{newtxtext,newtxmath}          % Times, as in the department template
+\usepackage[english]{babel}
+\usepackage[a4paper,left=1.25in,right=1in,top=1in,bottom=1in]{geometry}
+\usepackage{setspace}
+\setstretch{1.4}
+\usepackage{microtype}
+\usepackage{ragged2e}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+
+% ---------- tables, figures, maths, lists
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,multirow,array,longtable}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\captionsetup[table]{position=above,skip=4pt}
+\usepackage{float}
+
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt}
+\usepackage{xcolor}
+\usepackage{siunitx}
+\sisetup{group-separator={,},group-minimum-digits=4}
+\usepackage{listings}
+
+% ---------- diagrams and charts (TikZ / pgfplots, data read from data/*.csv)
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
+\usepackage{pgfplots}
+\usepackage{pgfplotstable}
+\pgfplotsset{compat=1.18}
+\pgfplotstableset{col sep=comma}           % all data/*.csv files are comma separated
+\definecolor{series1}{HTML}{257DE0}       % primary series (blue)
+\definecolor{series2}{HTML}{F47230}       % second series (orange)
+\definecolor{critical}{HTML}{DC3C3D}      % reserved: errors / anomalies
+\definecolor{inkmuted}{HTML}{666666}      % reference lines, axes
+\definecolor{gridgray}{HTML}{E6E6E6}
+\definecolor{boxfill}{HTML}{EEF5FD}
+\pgfplotsset{
+  report/.style={
+    width=\linewidth, height=6.2cm,
+    axis lines*=left, tick align=outside, tick style={inkmuted},
+    axis line style={inkmuted}, grid=major, major grid style={gridgray},
+    label style={font=\small}, tick label style={font=\footnotesize},
+    legend style={font=\footnotesize, draw=none, fill=none},
+    legend cell align=left,
+  },
+}
+
+% ---------- chapter and section headings (template: "Chapter N" centred, title below)
+\usepackage{titlesec}
+\titleformat{\chapter}[display]{\normalfont\bfseries\centering}{\Large\chaptertitlename\ \thechapter}{1.2em}{\LARGE}
+\titlespacing*{\chapter}{0pt}{0pt}{2.2em}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{1em}{}
+\titlespacing*{\section}{0pt}{1.6em}{0.8em}
+\titlespacing*{\subsection}{0pt}{1.2em}{0.6em}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+
+% ---------- contents lists
+\usepackage{tocloft}
+\renewcommand{\cfttoctitlefont}{\hfill\Large\bfseries}
+\renewcommand{\cftaftertoctitle}{\hfill\null}
+\renewcommand{\cftloftitlefont}{\hfill\Large\bfseries}
+\renewcommand{\cftafterloftitle}{\hfill\null}
+\renewcommand{\cftlottitlefont}{\hfill\Large\bfseries}
+\renewcommand{\cftafterlottitle}{\hfill\null}
+\renewcommand{\contentsname}{Contents}
+
+% ---------- page style: number centred at the bottom on every page
+\usepackage{fancyhdr}
+\pagestyle{plain}
+
+% ---------- links (last)
+\usepackage[hidelinks]{hyperref}
+\urlstyle{tt}
+
+% helper for unnumbered front-matter chapters that still appear in the contents
+\newcommand{\frontchapter}[1]{%
+  \chapter*{\centering #1}%
+  \addcontentsline{toc}{section}{#1}}
+
+\begin{document}
+
+% ======================= front matter (roman page numbers) =======================
+\pagenumbering{gobble}
+\input{frontmatter/titlepage}
+\input{frontmatter/recommendation}
+\input{frontmatter/approval}
+
+\pagenumbering{roman}
+\setcounter{page}{1}
+\input{frontmatter/acknowledgement}
+\input{frontmatter/abstract}
+
+\tableofcontents
+\clearpage
+\input{frontmatter/abbreviations}
+
+\clearpage
+\phantomsection\addcontentsline{toc}{section}{List of Figures}
+\listoffigures
+\clearpage
+\phantomsection\addcontentsline{toc}{section}{List of Tables}
+\listoftables
+
+% ======================= main matter (arabic page numbers) =======================
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+\input{chapters/1_introduction}
+\input{chapters/2_previous_works}
+\input{chapters/3_conclusion}
+
+\input{references}
+
+\end{document}

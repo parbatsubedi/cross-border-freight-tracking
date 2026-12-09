@@ -1,0 +1,11 @@
+# LaTeX build output (compile on Overleaf or with latexmk)
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.pdf

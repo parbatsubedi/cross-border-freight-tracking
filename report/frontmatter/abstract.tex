@@ -1,0 +1,26 @@
+% Abstract
+\frontchapter{Abstract}
+\justifying
+Nepalese small and medium importers move most of their goods from China through the Rasuwagadhi
+(Kerung) and Tatopani dry ports, yet they have almost no visibility of a container once it leaves
+the Chinese hub: status is learnt through phone calls to drivers and clearing agents, delays at
+customs and landslide blockages are discovered late, and cargo security depends on trust. This
+seminar reviews the techniques behind modern freight visibility platforms and applies them in a
+working system built for the Nepal--China corridor. The platform ingests GPS fixes from IoT
+trackers or a driver's phone, denoises them with an Extended Kalman Filter, snaps them to the road
+with Hidden Markov Model map matching, detects milestones such as port entry and customs clearance
+with PostGIS geofences, predicts arrival time with an XGBoost regressor, flags long stops and route
+deviations with rules plus an Isolation Forest, monitors cold-chain temperature, and finds stop
+hotspots with DBSCAN. A FastAPI back end, a Next.js web dashboard and an offline-capable driver
+web app expose the results live over WebSockets in English, Nepali and Chinese. On 30 simulated
+corridor trips with canyon multipath spikes, the filter cut the RMSE of position error from
+129.1~m to 24.3~m and rejected 99.1\% of spikes while discarding only 0.09\% of good fixes.
+The ETA model reduced mean absolute error from 244~minutes (distance divided by speed) to
+113~minutes on synthetic data, and to 53~minutes on held-out simulated trips. The hybrid anomaly
+detector caught every long stop and every deviation beyond 500~m with a 0.3\% false-alarm rate,
+and DBSCAN recovered all three stop hotspots for neighbourhood radii from 25 to 300~m. The
+evaluation uses simulated trips, and validation on real trucks is the main future step.
+
+\vspace{0.8em}
+\noindent\textbf{Keywords:} freight tracking, supply-chain visibility, Extended Kalman Filter,
+map matching, geofencing, XGBoost ETA, anomaly detection, Nepal--China trade corridor

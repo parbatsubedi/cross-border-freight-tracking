@@ -1,0 +1,40 @@
+% =====================================================================================
+\chapter{Conclusion}
+\justifying
+
+\section{Conclusion}
+This seminar reviewed the techniques behind freight visibility platforms and applied them in a
+working tracking platform for the Nepal--China corridor. The platform turns noisy, intermittent
+GPS data into a live map, a milestone timeline, an arrival-time prediction and security and
+cold-chain alerts for importers, clearing agents and administrators. Drivers use an offline-capable
+web app in their own language.
+
+On simulated corridor trips, the robust Extended Kalman Filter rejected 99.1\% of multipath spikes
+and reduced the position RMSE from 129.1~m to 24.3~m. The XGBoost ETA model halved the error of the
+distance-divided-by-speed estimate, mainly because it accounts for the customs hold. The hybrid of
+rules and Isolation Forest detected every long stop and major deviation with 0.3\% false alarms, and
+DBSCAN reliably located stop hotspots. The main lesson is that each technique had to be adapted to
+the corridor. Gating designed for dense sampling failed at 10-second fixes, the ETA depends more on
+customs than on distance, and anomaly detection is most useful when combined with explainable rules.
+The results come from simulation and still need to be confirmed on real trucks.
+
+\section{Recommendations}
+\begin{itemize}
+  \item \textbf{SME importers and exporters} should require a tracker or the driver app on every
+        consignment and record the customs declaration number on the shipment, so the platform can
+        report customs dwell time per port.
+  \item \textbf{Clearing agents and transport companies} should share milestone data on the platform
+        instead of answering phone calls, and keep geofences for ports and yards up to date.
+  \item \textbf{Customs and port authorities} could publish clearance status (for example from
+        ASYCUDA) through an API. This would remove the largest source of ETA error.
+  \item \textbf{Researchers} should collect and anonymise real corridor trajectories, so that the
+        filter, ETA and anomaly models can be evaluated and retrained on real data.
+\end{itemize}
+
+\section{Future Recommendation}
+Future work includes a pilot with real trucks on the Rasuwagadhi corridor to validate the filter and
+retrain the ETA and anomaly models on real trips. Other steps are deploying an OSRM server with the
+Nepal and Tibet OpenStreetMap extract for road-level matching, and integrating the customs clearance
+status and weather and road-closure feeds (monsoon landslide warnings) into the ETA. The driver web
+app can be turned into an installable progressive web app with background location, and the
+platform can be extended to the Birgunj--Raxaul and Biratnagar--Jogbani corridors with India.
