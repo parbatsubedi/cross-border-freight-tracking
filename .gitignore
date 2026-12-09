@@ -23,6 +23,7 @@ CLAUDE.local.md
 
 # Source documents kept local
 docs/*.pdf
+docs/*.zip
 
 .coverage
 htmlcov/
