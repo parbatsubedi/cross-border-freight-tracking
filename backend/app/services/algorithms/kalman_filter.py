@@ -30,9 +30,22 @@ Robustness
 * **Innovation gating** — the squared Mahalanobis distance of the position innovation is
   compared with the chi-square 99.9 % quantile for 2 DOF (13.82). Spikes beyond it are
   rejected as multipath and the filter coasts on its prediction.
+* **Manoeuvre bound** — a loaded truck cannot leave its predicted path by more than
+  ``0.5 * max_accel * dt^2`` (plus 3 sigma of GPS and state error). This physical bound does
+  not widen with velocity uncertainty the way the statistical gate does, so 150 m+ spikes
+  are rejected even with fixes 10 s apart. A real hairpin (lateral ~0.9 m/s^2) or hard
+  braking stays well inside it.
 * **Kinematic plausibility gate** — a fix implying travel faster than ``max_speed_kmh``
   since the last filtered position (plus 3 sigma) is rejected even when long gaps have
   inflated the covariance enough to pass the statistical gate.
+* **Robust (Huber-style) down-weighting** — a fix that passes the gate but lies beyond the
+  95 % quantile (5.99) has its measurement noise inflated by ``d2 / 5.99``. With fixes 10 s
+  apart the predicted position is uncertain enough (~90 m) that a 200-300 m multipath spike
+  can pass the gate; without down-weighting it drags the velocity estimate to the speed
+  limit and the following good fixes are rejected one after another.
+* **Fast re-lock** — rejected fixes that are kinematically consistent with *each other*
+  mean the filter, not the receiver, is wrong: after ``relock_after_consistent_rejects`` of
+  them the filter re-initialises on the latest one, with the velocity implied by the chain.
 * **Re-initialisation** — after ``MAX_CONSECUTIVE_REJECTS`` rejections the vehicle has
   genuinely moved (e.g. leaving a tunnel), and the filter re-locks onto the measurements.
   Gaps longer than ``MAX_GAP_SECONDS`` also re-initialise, because velocity is stale.
@@ -57,14 +70,18 @@ from redis.asyncio import Redis
 from app.services.algorithms.geodesy import haversine_m, metres_per_degree
 
 CHI2_2DOF_999 = 13.815510557964274  # chi-square quantile, 2 DOF, p = 0.999
+CHI2_2DOF_95 = 5.991  # soft gate: beyond it a fix is down-weighted, not trusted fully
 
 
 @dataclass(frozen=True)
 class EKFConfig:
-    # sigma_a: tuned on synthetic tracks; 0.8 m/s^2 smooths straights while following 35 m-radius hairpins
-    # without false rejections (0.3 lags on switchbacks, 1.5 barely smooths).
-    accel_noise_mps2: float = 0.8
+    # sigma_a: white-noise acceleration. Swept on simulated corridor trips (fixes every 10 s, 4 % multipath
+    # spikes) and 35 m-radius hairpins (scripts/evaluate.py): 0.5 m/s^2 follows the hairpins without false
+    # rejections and gives the lowest corridor error that still does; 0.3 lags on switchbacks, 0.8+ lets
+    # medium spikes through.
+    accel_noise_mps2: float = 0.5
     max_speed_kmh: float = 120.0  # physical limit for loaded trucks on the corridor
+    max_accel_mps2: float = 1.5  # loaded truck on mountain roads: sustained braking/turning beyond this is not physical
     default_gps_sigma_m: float = 15.0  # used when the device reports no accuracy
     min_gps_sigma_m: float = 5.0
     speed_sigma_mps: float = 1.5
@@ -72,6 +89,8 @@ class EKFConfig:
     altitude_process_mps: float = 1.0  # max plausible climb rate ~1 m/s on the corridor
     altitude_sigma_m: float = 20.0  # GPS vertical error ~1.5x horizontal
     gate_threshold: float = CHI2_2DOF_999
+    soft_gate_threshold: float = CHI2_2DOF_95
+    relock_after_consistent_rejects: int = 3  # 2 lets two chance-aligned spikes re-lock the filter
     max_consecutive_rejects: int = 5
     max_gap_seconds: float = 600.0
     min_speed_for_jacobian_mps: float = 0.5
@@ -102,6 +121,8 @@ class ExtendedKalmanFilter:
         self.alt: float | None = None
         self.alt_var: float | None = None
         self.rejects: int = 0
+        self.last_reject: tuple[float, float, float] | None = None  # (lat, lon, t) of the last rejected fix
+        self.consistent_rejects: int = 0  # length of the current chain of mutually consistent rejects
 
     # ------------------------------------------------------------------ persistence
     def to_dict(self) -> dict:
@@ -112,6 +133,8 @@ class ExtendedKalmanFilter:
             "alt": self.alt,
             "alt_var": self.alt_var,
             "rejects": self.rejects,
+            "last_reject": None if self.last_reject is None else list(self.last_reject),
+            "consistent_rejects": self.consistent_rejects,
         }
 
     @classmethod
@@ -124,6 +147,9 @@ class ExtendedKalmanFilter:
         f.alt = data.get("alt")
         f.alt_var = data.get("alt_var")
         f.rejects = int(data.get("rejects", 0))
+        lr = data.get("last_reject")
+        f.last_reject = None if lr is None else (float(lr[0]), float(lr[1]), float(lr[2]))
+        f.consistent_rejects = int(data.get("consistent_rejects", 0))
         return f
 
     # ------------------------------------------------------------------ helpers
@@ -144,6 +170,8 @@ class ExtendedKalmanFilter:
         self.P = np.diag([(sigma_m / m_lat) ** 2, (sigma_m / m_lon) ** 2, (sv / m_lat) ** 2, (sv / m_lon) ** 2])
         self.t = t
         self.rejects = 0
+        self.last_reject = None
+        self.consistent_rejects = 0
 
     def _process_noise(self, dt: float, m_lat: float, m_lon: float) -> np.ndarray:
         """Discrete white-noise-acceleration Q, converted from metres to degrees per axis."""
@@ -213,27 +241,51 @@ class ExtendedKalmanFilter:
         d2 = float(y_pos @ np.linalg.solve(S_pos, y_pos))
         max_mps = cfg.max_speed_kmh / 3.6
         implausible = haversine_m(lat, lon, self.x[0], self.x[1]) > max_mps * dt + 3 * sigma
+        # Physical manoeuvre bound on the innovation (metres), independent of the velocity covariance.
+        pos_var_m2 = float(self.P[0, 0] * m_lat**2 + self.P[1, 1] * m_lon**2)
+        innovation_m = math.hypot(y_pos[0] * m_lat, y_pos[1] * m_lon)
+        implausible |= innovation_m > 0.5 * cfg.max_accel_mps2 * dt**2 + 3 * math.sqrt(sigma**2 + pos_var_m2)
 
         self.t = t
         self._update_altitude(altitude_m, dt)
 
         if d2 > cfg.gate_threshold or implausible:
             self.rejects += 1
-            if self.rejects >= cfg.max_consecutive_rejects:
+            prev = self.last_reject
+            consistent = prev is not None and haversine_m(lat, lon, prev[0], prev[1]) <= max_mps * (t - prev[2]) + 3 * sigma
+            if consistent:
+                self.consistent_rejects += 1
+                self.last_reject = (lat, lon, t)
+            elif self.consistent_rejects < 2:
+                # Start a new chain here (the previous head was a lone spike, or there was none).
+                self.consistent_rejects = 1
+                self.last_reject = (lat, lon, t)
+            # else: a stray spike inside an established chain is skipped, not allowed to reset it.
+            if self.consistent_rejects >= cfg.relock_after_consistent_rejects or self.rejects >= cfg.max_consecutive_rejects:
                 self._initialize(lat, lon, t, sigma)
-                return FilterResult(lat, lon, speed_kmh or 0.0, self.alt, False, True)
+                if consistent and prev is not None and t > prev[2]:
+                    # The rejected chain is the truth: start with its velocity rather than standing still.
+                    self.x[2:] = [(lat - prev[0]) / (t - prev[2]), (lon - prev[1]) / (t - prev[2])]
+                    speed = self.speed_mps()
+                    if speed > max_mps:
+                        self.x[2:] *= max_mps / speed
+                return FilterResult(lat, lon, self.speed_mps() * 3.6 if consistent else speed_kmh or 0.0, self.alt, False, True)
             self.x, self.P = x_pred, P_pred
             return FilterResult(
                 float(self.x[0]), float(self.x[1]), self.speed_mps() * 3.6, self.alt, True, False
             )
 
         self.rejects = 0
+        self.last_reject = None
+        self.consistent_rejects = 0
+        # Huber-style robust weighting: trust a surprising (but not rejected) fix proportionally less.
+        inflate = d2 / cfg.soft_gate_threshold if d2 > cfg.soft_gate_threshold else 1.0
 
         # Full EKF update, including the non-linear speed measurement when available.
         z = [lat, lon]
         h = [x_pred[0], x_pred[1]]
         rows = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0]]
-        r_diag = [(sigma / m_lat) ** 2, (sigma / m_lon) ** 2]
+        r_diag = [inflate * (sigma / m_lat) ** 2, inflate * (sigma / m_lon) ** 2]
 
         a, b = x_pred[2] * m_lat, x_pred[3] * m_lon
         s_pred = math.hypot(a, b)

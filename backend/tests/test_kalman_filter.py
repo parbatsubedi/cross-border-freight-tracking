@@ -89,8 +89,10 @@ def test_ekf_reinitialises_after_persistent_jump():
     for k in range(10):
         ekf.step(28.11, 85.29, 1000 + k)
     results = [ekf.step(28.20, 85.29, 1100 + k) for k in range(5)]
-    assert results[-1].reinitialized
-    assert abs(results[-1].filtered_lat - 28.20) < 1e-9
+    # Three mutually consistent rejected fixes: the filter (not the receiver) is wrong -> re-lock.
+    assert [r.is_outlier for r in results[:2]] == [True, True]
+    assert results[2].reinitialized
+    assert all(abs(r.filtered_lat - 28.20) < 1e-6 for r in results[2:])
 
 
 def test_altitude_jitter_suppressed():
@@ -116,3 +118,36 @@ async def test_service_persists_state_in_redis(redis):
     assert await redis.exists(f"ekf:state:{dev}")
     late = await svc.process(dev, 28.2, 85.3, t0)
     assert late.out_of_order
+
+
+def test_medium_spike_at_sparse_sampling_does_not_derail_the_filter():
+    """Regression: with fixes 10 s apart a 250 m spike used to pass the statistical gate, drag the velocity
+    to the speed limit, and make the filter reject the following *good* fixes until a hard reset."""
+    lat0, lon0 = 28.05, 85.24
+    m_lat, m_lon = metres_per_degree(lat0)
+    rng = np.random.default_rng(8)
+    ekf = ExtendedKalmanFilter()
+    truth = [(lat0 - 8.0 * 10 * k / m_lat, lon0) for k in range(40)]  # 8 m/s due south, a fix every 10 s
+    results = []
+    for k, (lat, lon) in enumerate(truth):
+        zl, zn = lat + rng.normal(0, 10) / m_lat, lon + rng.normal(0, 10) / m_lon
+        if k == 20:
+            zn += 250 / m_lon  # multipath: 250 m east
+        results.append(ekf.step(zl, zn, 1_700_000_000 + 10 * k, accuracy_m=12.0))
+    assert results[20].is_outlier
+    assert not any(r.is_outlier for r in results[21:])
+    errors = [haversine_m(r.filtered_lat, r.filtered_lon, *t) for r, t in zip(results[20:], truth[20:])]
+    assert errors[0] < 100  # coasting one step on the prediction instead of jumping 250 m
+    assert max(errors[1:]) < 40  # and back on track straight away
+    assert abs(np.mean([r.estimated_speed_kmh for r in results[25:]]) - 28.8) < 5  # velocity not dragged off
+
+
+def test_state_round_trip_keeps_relock_chain():
+    ekf = ExtendedKalmanFilter()
+    for k in range(10):
+        ekf.step(28.11, 85.29, 1000 + k)
+    ekf.step(28.20, 85.29, 1100)
+    restored = ExtendedKalmanFilter.from_dict(ekf.to_dict())
+    assert restored.consistent_rejects == 1 and restored.last_reject == ekf.last_reject
+    r = [restored.step(28.20, 85.29, 1101 + k) for k in range(2)]
+    assert r[-1].reinitialized  # third consistent reject re-locks, across the persistence boundary
