@@ -1,7 +1,7 @@
 "use client";
 
 import { Circle, Tooltip } from "react-leaflet";
-import type { GeofenceLike, S, ZoneType } from "@/lib/api/client";
+import type { GeofenceLike, S } from "@/lib/api/client";
 import { BaseMap, FitOnce, GeofenceLayer } from "./common";
 
 export interface HotspotMapProps {

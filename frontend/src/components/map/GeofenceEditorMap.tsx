@@ -1,7 +1,7 @@
 "use client";
 
 import { Circle, useMapEvents } from "react-leaflet";
-import type { GeofenceLike, S, ZoneType } from "@/lib/api/client";
+import type { GeofenceLike, ZoneType } from "@/lib/api/client";
 import { BaseMap, GeofenceLayer } from "./common";
 
 function ClickToPick({ onPick }: { onPick: (lat: number, lon: number) => void }) {

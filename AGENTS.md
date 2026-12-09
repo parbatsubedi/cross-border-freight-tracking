@@ -35,7 +35,7 @@ Algorithms (each maps to a thesis chapter, keep them documented and tested):
 - `backend/app/ws` WebSocket live tracking: relays Redis `shipment:{id}:live` pub/sub to browsers (`/api/v1/ws/...`, JWT via `?token=`).
 - `backend/alembic` async migrations (GeoAlchemy2 helpers). `backend/scripts` seed / training / utilities.
 - `backend/tests` pytest against the real PostGIS + Redis (transaction rolled back, Redis DB 15).
-- `frontend/` Next.js app (to be built).
+- `frontend/` Next.js 15 app (dashboard, admin, driver web app); typed client generated from OpenAPI. See `skills/frontend-integration`.
 
 ## Commands (run from repo root)
 
@@ -45,11 +45,13 @@ docker compose exec backend python -m scripts.seed_data        # idempotent demo
 docker compose exec backend python -m scripts.train_models     # XGBoost ETA + Isolation Forest artifacts
 docker compose exec backend python -m scripts.train_models --with-history   # + delivered trips from the DB
 docker compose exec backend pytest -q                          # full test suite (must stay green)
+cd frontend && npm run typecheck && npm run build              # frontend checks (must pass)
+cd frontend && npm run gen:api                                 # regenerate API types after backend changes
 docker compose exec backend alembic revision --autogenerate -m "..."   # new migration
 docker compose exec backend alembic upgrade head
 ```
 
-Ports: API `8000`, Postgres on host `5434` (5432/5433 are used by other local stacks), Redis `6379`.
+Ports: web `3000`, API `8000`, Postgres on host `5434` (5432/5433 are used by other local stacks), Redis `6379`.
 
 ## Rules
 

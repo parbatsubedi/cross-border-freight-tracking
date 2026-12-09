@@ -23,6 +23,8 @@ docker compose exec backend python -m scripts.seed_data
 docker compose exec backend python -m scripts.train_models   # optional; trained on first use otherwise
 docker compose exec backend pytest -q
 ```
+- Web app: http://localhost:3000 (dashboard, shipment live map, analytics, admin; drivers get the
+  mobile tracking app at `/driver`; phone GPS needs HTTPS: `cd frontend && npm run dev:https`)
 - Frontend API docs (Swagger): http://localhost:8000/api/v1/docs — ReDoc: `/api/v1/redoc`, OpenAPI: `/api/v1/openapi.json`
 - Health: http://localhost:8000/health
 - Demo logins (password `Freight@2026`): admin `+9779800000000`, SME owner `+9779800000001`,
@@ -51,7 +53,7 @@ backend/
   alembic/             async migrations
   scripts/             seed, model training, utilities
   tests/               pytest (real PostGIS + Redis)
-frontend/              Next.js app (planned)
+frontend/              Next.js dashboard + driver web app (http://localhost:3000)
 skills/                task playbooks for contributors and AI agents
 AGENTS.md              conventions and rules for agents/contributors
 ```
