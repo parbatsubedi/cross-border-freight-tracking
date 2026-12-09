@@ -18,17 +18,32 @@ Master's project, Tribhuvan University (Bhaktapur Multiple Campus).
 
 ## Installation
 
-### 1. Prerequisites
-| Tool | Version | Needed for |
+There are two ways to install and run the project. Pick one:
+
+| | Option A: Docker (recommended) | Option B: manual |
 |---|---|---|
-| Git | any | cloning the repository |
-| Docker Engine + Docker Compose v2 | Docker 24+ (`docker compose version`) | running everything (database, Redis, API, web app) |
-| Node.js + npm | 20 LTS | *optional*: frontend tests, HTTPS phone testing, running the web app outside Docker |
-| Google Chrome | recent | *optional*: browser end-to-end tests |
+| What you install | Docker only | Python, PostgreSQL + PostGIS, Redis, Node.js |
+| Start command | one `docker compose up` | backend server and frontend server in two terminals |
+| Best for | quick setup, demos, same environment everywhere | machines without Docker, debugging, IDE breakpoints |
+
+Steps 1 to 3 are the same for both options.
+
+### 1. Prerequisites
+| Tool | Version | Option A (Docker) | Option B (manual) |
+|---|---|---|---|
+| Git | any | required | required |
+| Docker Engine + Docker Compose v2 | Docker 24+ (`docker compose version`) | required | not needed |
+| Python | 3.11 (3.12 also works) | not needed | required |
+| PostgreSQL + PostGIS | PostgreSQL 16, PostGIS 3.4 | not needed (container) | required |
+| Redis | 7 | not needed (container) | required |
+| Node.js + npm | 20 LTS | *optional*: frontend tests, HTTPS phone testing | required |
+| Google Chrome | recent | *optional*: browser end-to-end tests | *optional*: browser end-to-end tests |
 
 Hardware: about 4 GB free RAM and 5 GB disk. Free host ports: `3000` (web), `8000` (API),
 `5434` (PostgreSQL) and `6379` (Redis); see *Troubleshooting* to change them.
-On Windows use Docker Desktop with the WSL 2 backend and run the commands in a WSL terminal.
+Windows 10/11 works with both options. Option A uses Docker Desktop. For Option B, see
+[B-Win](#b-win-manual-setup-on-windows-powershell). In PowerShell, type the commands below as shown,
+except for the Windows-specific ones that are marked.
 
 ### 2. Get the code
 ```bash
@@ -41,10 +56,22 @@ cd cross-border-freight-tracking
 Every setting has a working development default. To change any of them:
 ```bash
 cp .env.example .env    # then edit: ports, DB password, SECRET_KEY, DEVICE_INGEST_KEY, ...
+# Windows PowerShell: Copy-Item .env.example .env
 ```
 For anything beyond local use, set a new `SECRET_KEY` (`openssl rand -hex 32`) and `DEVICE_INGEST_KEY`.
 
-### 4. Build and start the stack
+### 4. Option A: install and run with Docker
+
+#### A0. Windows only: install Docker Desktop
+1. Install **Docker Desktop** (https://www.docker.com/products/docker-desktop/) or run
+   `winget install Docker.DockerDesktop`. Keep "Use WSL 2 instead of Hyper-V" ticked and reboot when asked.
+2. Start Docker Desktop and wait until it shows *Engine running*.
+3. Install Git (`winget install Git.Git`). Open **PowerShell** in the folder where you want the project
+   and run steps 2 and 3 above. `.gitattributes` keeps Linux line endings for the container files.
+4. Run steps A1 and A2 below in the same PowerShell window. The `docker compose ...` commands are
+   the same on Windows. In Docker Desktop, open *Settings → Resources* and give it at least 4 GB of memory.
+
+#### A1. Build and start the stack
 ```bash
 docker compose up -d --build
 ```
@@ -55,13 +82,190 @@ docker compose ps                       # all services "running" / "healthy"
 curl http://localhost:8000/health       # {"status":"ok", ...}
 ```
 
-### 5. Load demo data and train the models
+#### A2. Load demo data and train the models
 ```bash
 docker compose exec backend python -m scripts.seed_data       # companies, users, geofences, 2 shipments
 docker compose exec backend python -m scripts.train_models    # ETA (XGBoost) + Isolation Forest
 ```
 `seed_data` is idempotent (safe to re-run; it also resets the demo shipments). Models are trained
 automatically on first use if you skip the second command.
+
+To stop: `docker compose stop`. Continue with [step 6](#6-open-the-application).
+
+### 5. Option B: install and run manually (without Docker)
+
+You run four things yourself: PostgreSQL with PostGIS, Redis, the **backend server** (FastAPI on
+port 8000) and the **frontend server** (Next.js on port 3000). Steps B1 to B5 are for Linux
+(Ubuntu/Debian) and macOS. **On Windows, follow [B-Win](#b-win-manual-setup-on-windows-powershell)**
+(or run B1 to B5 as written in a WSL 2 Ubuntu terminal).
+
+#### B1. Install the system packages
+```bash
+# Ubuntu / Debian (PostgreSQL 16 needs the PGDG apt repo on Ubuntu < 24.04: https://www.postgresql.org/download/linux/ubuntu/)
+sudo apt update
+sudo apt install -y git python3.11 python3.11-venv python3-pip libgomp1 \
+                    postgresql-16 postgresql-16-postgis-3 redis-server
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash - && sudo apt install -y nodejs
+sudo systemctl enable --now postgresql redis-server
+
+# macOS (Homebrew)
+brew install python@3.11 postgresql@16 postgis redis node@20 libomp
+brew services start postgresql@16 && brew services start redis
+```
+Check them: `psql --version`, `redis-cli ping` (prints `PONG`), `python3.11 --version`, `node --version`.
+
+#### B2. Create the database
+```bash
+sudo -u postgres psql <<'SQL'
+CREATE USER freight WITH PASSWORD 'freight_secret';
+CREATE DATABASE freight_db OWNER freight;
+\c freight_db
+CREATE EXTENSION IF NOT EXISTS postgis;
+SQL
+```
+On macOS run `psql postgres` instead of `sudo -u postgres psql`. PostGIS must be enabled by a
+superuser, as above. The migrations create everything else.
+
+#### B3. Backend server (terminal 1)
+```bash
+cd backend
+python3.11 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements-dev.txt       # app + test dependencies
+
+# Point the backend at your local services (this file is git-ignored)
+cat > .env <<'ENV'
+POSTGRES_HOST=localhost
+POSTGRES_PORT=5432
+POSTGRES_USER=freight
+POSTGRES_PASSWORD=freight_secret
+POSTGRES_DB=freight_db
+REDIS_URL=redis://localhost:6379/0
+SECRET_KEY=change-me-in-production-use-openssl-rand-hex-32
+DEVICE_INGEST_KEY=dev-device-ingest-key
+CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+ENV
+
+alembic upgrade head                      # create the tables
+python -m scripts.seed_data               # demo companies, users, geofences, shipments
+python -m scripts.train_models            # ETA (XGBoost) + Isolation Forest models
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+Check it: `curl http://localhost:8000/health` should print `{"status":"ok", ...}`. Swagger is at
+http://localhost:8000/api/v1/docs. Next time you only need
+`cd backend && source .venv/bin/activate && uvicorn app.main:app --reload --port 8000`.
+
+#### B4. Frontend server (terminal 2)
+```bash
+cd frontend
+cp .env.example .env.local                # BACKEND_URL=http://localhost:8000
+npm install
+npm run dev                               # development server with hot reload: http://localhost:3000
+```
+For a production build instead of the dev server: `npm run build && npm start`.
+
+#### B5. Everyday commands without Docker
+| Task | Command (backend ones inside `backend/` with the venv active) |
+|---|---|
+| Run backend tests | `pytest -q` (uses your local DB with rolled-back transactions, and Redis DB 15) |
+| New migration after a model change | `alembic revision --autogenerate -m "..."` then `alembic upgrade head` |
+| Simulate a live trip | `python -m scripts.simulate_trip live NPL-CN-2026 --speedup 30` |
+| Reproduce the report's evaluation | `python -m scripts.evaluate` (writes `ml_models/evaluation/`) |
+| Frontend tests | `cd frontend && npm test` and `npm run test:e2e` |
+| Regenerate API types | `cd frontend && npm run gen:api` (backend must be running) |
+
+Wherever this README shows `docker compose exec backend <command>`, run `<command>` from
+`backend/` with the venv active instead.
+
+#### B-Win. Manual setup on Windows (PowerShell)
+Use Windows 10/11 and **PowerShell** (not `cmd`). Commands marked *admin* need
+*Run as administrator*.
+
+**1. Install the tools** (*admin*; or download the installers from the sites shown):
+```powershell
+winget install Git.Git
+winget install Python.Python.3.11            # python.org: tick "Add python.exe to PATH"
+winget install OpenJS.NodeJS.LTS             # nodejs.org, version 20 or newer
+winget install PostgreSQL.PostgreSQL.16      # enterprisedb.com: remember the 'postgres' password you set
+```
+- **PostGIS:** open *Start → PostgreSQL 16 → Application Stack Builder*. Choose your PostgreSQL 16
+  server, then *Spatial Extensions → PostGIS 3.4 Bundle*, and finish the wizard.
+- **Redis:** Redis has no official Windows build. Use one of these:
+  - Memurai, a Redis-compatible Windows service: `winget install Memurai.MemuraiDeveloper` (or memurai.com).
+  - Docker, if you have it: `docker run -d --name freight-redis -p 6379:6379 --restart unless-stopped redis:7-alpine`.
+  - Inside WSL: `sudo apt install redis-server` (WSL forwards `localhost:6379` to Windows).
+
+Close and reopen PowerShell so the new `PATH` applies. Then check the versions:
+`python --version`, `node --version`, `git --version`. Allow venv activation scripts once:
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+**2. Get the code and create the database:**
+```powershell
+git clone https://github.com/parbatsubedi/cross-border-freight-tracking.git
+cd cross-border-freight-tracking
+$env:Path += ";C:\Program Files\PostgreSQL\16\bin"     # psql for this window
+@'
+CREATE USER freight WITH PASSWORD 'freight_secret';
+CREATE DATABASE freight_db OWNER freight;
+\c freight_db
+CREATE EXTENSION IF NOT EXISTS postgis;
+'@ | psql -U postgres                                   # asks for the postgres password from the installer
+```
+
+**3. Backend server (PowerShell window 1):**
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1                            # prompt now starts with (.venv)
+python -m pip install --upgrade pip
+pip install -r requirements-dev.txt
+
+# ASCII encoding matters: a UTF-8 byte-order mark would break the first setting
+@'
+POSTGRES_HOST=localhost
+POSTGRES_PORT=5432
+POSTGRES_USER=freight
+POSTGRES_PASSWORD=freight_secret
+POSTGRES_DB=freight_db
+REDIS_URL=redis://localhost:6379/0
+SECRET_KEY=change-me-in-production-use-openssl-rand-hex-32
+DEVICE_INGEST_KEY=dev-device-ingest-key
+CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+'@ | Set-Content -Encoding ascii .env
+
+alembic upgrade head
+python -m scripts.seed_data
+python -m scripts.train_models
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+Check it in a browser: http://localhost:8000/health and http://localhost:8000/api/v1/docs.
+To start it again later: `cd backend; .\.venv\Scripts\Activate.ps1; uvicorn app.main:app --reload --port 8000`.
+
+**4. Frontend server (PowerShell window 2):**
+```powershell
+cd cross-border-freight-tracking\frontend
+Copy-Item .env.example .env.local
+npm install
+npm run dev                                             # http://localhost:3000
+```
+
+**5. Tests and other commands** are the same as in B5, run in the activated venv
+(`pytest -q`, `python -m scripts.simulate_trip live NPL-CN-2026 --speedup 30`, `npm test`, ...).
+
+**Windows troubleshooting**
+| Problem | Fix |
+|---|---|
+| `Activate.ps1 cannot be loaded because running scripts is disabled` | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
+| `python` opens the Microsoft Store | *Settings → Apps → Advanced app settings → App execution aliases*: turn off the `python.exe` aliases, then reopen PowerShell |
+| `'psql' is not recognized` | add `C:\Program Files\PostgreSQL\16\bin` to `PATH` (see step 2) |
+| `extension "postgis" is not available` | install the PostGIS bundle with Stack Builder (step 1) |
+| `Error 10061 connecting to localhost:6379` | Redis/Memurai is not running: `Start-Service Memurai`, or start the Redis container |
+| XGBoost DLL load failed | install the *Microsoft Visual C++ Redistributable* (`winget install Microsoft.VCRedist.2015+.x64`) |
+| Windows Firewall prompt for Python / Node | allow on *Private* networks (needed only for phone testing on Wi-Fi) |
+| Docker: `exec /bin/sh^M` or `\r` errors | the files were checked out with Windows line endings: `git config --global core.autocrlf input`, then clone again |
 
 ### 6. Open the application
 | What | URL |
@@ -135,28 +339,33 @@ Without OSRM, map matching falls back to the Kalman-filtered positions.
 
 ### Run the tests
 ```bash
-docker compose exec backend pytest -q                 # backend: 102 tests (~98 % coverage with --cov)
+docker compose exec backend pytest -q                 # backend: 105 tests (~98 % coverage with --cov)
 cd frontend && npm install                            # once, for the two commands below
 npm test                                              # frontend unit tests (Vitest)
 npm run test:e2e                                      # browser end-to-end tests (stack must be running and seeded)
 ```
 
-### Run the web app without Docker (optional)
+### Mixed setup: backend in Docker, web app on the host
 ```bash
 docker compose up -d db redis backend
 cd frontend && cp .env.example .env.local && npm install && npm run dev   # http://localhost:3000
 ```
+For a fully manual setup, see [Option B](#5-option-b-install-and-run-manually-without-docker).
 
 ## Troubleshooting
 | Problem | Fix |
 |---|---|
 | `port is already allocated` | set `POSTGRES_HOST_PORT`, `REDIS_HOST_PORT` or `FRONTEND_HOST_PORT` in `.env`; API port: edit `8000:8000` in `docker-compose.yml` |
 | Web app shows a login loop / API errors | `docker compose logs backend`; make sure `curl localhost:8000/health` is OK |
-| Empty dashboard | run `seed_data` (step 5) and sign in as the SME owner |
+| Empty dashboard | run `seed_data` (step A2 / B3) and sign in as the SME owner |
 | ETA missing | run `train_models`, then send a new GPS fix or press *Recompute ETA* |
 | Phone says GPS needs a secure page | use the HTTPS instructions above (`localhost` works without HTTPS on the computer itself) |
 | Frontend changes not picked up in Docker | `docker compose restart frontend` |
-| Start completely fresh | `docker compose down -v && docker compose up -d --build`, then step 5 |
+| Start completely fresh | `docker compose down -v && docker compose up -d --build`, then step A2 |
+| Manual: `permission denied to create extension "postgis"` | run `CREATE EXTENSION postgis;` in `freight_db` as the `postgres` superuser (step B2) |
+| Manual: `connection refused` on 5432 / 6379 | start the services: `sudo systemctl start postgresql redis-server` (macOS: `brew services start ...`) |
+| Manual: `libgomp.so.1` / `libomp` not found (XGBoost) | `sudo apt install libgomp1` (macOS: `brew install libomp`) |
+| Manual: port 3000 / 8000 in use | `uvicorn ... --port 8010` and set `BACKEND_URL=http://localhost:8010` in `frontend/.env.local`; `npm run dev -- -p 3001` |
 
 ## Repository layout
 ```
