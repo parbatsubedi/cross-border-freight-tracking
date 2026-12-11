@@ -220,3 +220,14 @@ async def test_api_errors_and_permissions(client, world, registry, session, monk
     monkeypatch.setattr(settings, "DEMO_SIMULATOR_ENABLED", False)
     r = await client.get("/demo/simulations", headers=admin)
     assert r.status_code == 404 and "disabled" in r.json()["detail"]
+
+
+async def test_live_eta_is_on_the_real_clock(session, redis, world):
+    shipment = world["shipment"]
+    run = await sim.prepare_live(session, redis, shipment.shipment_id,
+                                 sim.Scenario(duration_minutes=2, interval_seconds=0.5, customs_hold_hours=0))
+    run.fixes, run.times = run.fixes[:10], run.times[:10]  # stop early, mid-route
+    await sim.drive(run, _shared(session), redis, _no_sleep)
+    await session.refresh(shipment)
+    assert run.times[-1] < datetime.now(timezone.utc) - timedelta(minutes=30)  # the simulated clock lags
+    assert shipment.predicted_eta > datetime.now(timezone.utc) + timedelta(minutes=30)

@@ -36,7 +36,7 @@ from typing import Literal
 
 from geoalchemy2.shape import to_shape
 from redis.asyncio import Redis
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models import AlertEvent, Device, DeviceType, Geofence, Shipment, ShipmentLeg, ShipmentStatus, TelemetryLog, ZoneType
@@ -418,6 +418,13 @@ async def drive(run: SimulationRun, session_factory: SessionFactory, redis: Redi
             async with session_factory() as session:
                 pipeline = TrackingPipeline(session, redis)
                 result = await pipeline.ingest(_telemetry(run, i))
+                if run.mode == "live" and result.predicted_eta is not None and result.shipment_id is not None:
+                    # The model predicts on the simulated clock, which lags real time; shift the ETA so the
+                    # page shows the real-world trip time still to go ("ETA 1 h 40 min"), not 0 min.
+                    result.predicted_eta += datetime.now(timezone.utc) - run.times[i]
+                    await session.execute(
+                        update(Shipment).where(Shipment.shipment_id == result.shipment_id).values(predicted_eta=result.predicted_eta)
+                    )
                 await session.commit()
                 await pipeline.publish(result)
             run.fixes_sent = i + 1
