@@ -23,6 +23,8 @@ Algorithms (each maps to a thesis chapter, keep them documented and tested):
 | Bottlenecks | DBSCAN stop hotspots (haversine) | `.../stop_clustering.py` |
 
 `backend/app/services/tracking_pipeline.py` chains them for every telemetry fix.
+`backend/app/services/demo_simulator.py` drives virtual trucks through that pipeline for demos without GPS
+hardware (admin API `/api/v1/demo/*`, web *Demo simulator* page, `scripts/simulate_trip.py`).
 
 ## Stack & layout
 

@@ -4,12 +4,13 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import useSWR from "swr";
 import { AlertList } from "@/components/AlertList";
+import { SimulatorCard } from "@/components/DemoSimulator";
 import { StatusBadge } from "@/components/badges";
 import { ShipmentMap } from "@/components/map";
 import { TempChart } from "@/components/TempChart";
 import { Button, Card, ErrorNote, Field, Input, PageHeader, Select, Spinner } from "@/components/ui";
 import { api, call, type S, type ShipmentStatus } from "@/lib/api/client";
-import { isEditor, useAuth } from "@/lib/auth";
+import { isAdmin, isEditor, useAuth } from "@/lib/auth";
 import { fmtDateTime, fmtDuration, fmtNumber, fmtRelative } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { useLiveChannel } from "@/lib/ws";
@@ -140,6 +141,10 @@ export default function ShipmentPage() {
         </div>
 
         <div className="space-y-6">
+          {isAdmin(user) && (
+            <SimulatorCard shipmentId={id} hasRoute={!!sh.planned_route} coldChain={sh.cold_chain_enabled}
+                           onStarted={() => Promise.all([detail.mutate(), tracking.mutate(), track.mutate(), alerts.mutate()])} />
+          )}
           <Card
             title={t("shipment.eta")}
             actions={editor && sh.status !== "DELIVERED" && (
@@ -203,7 +208,7 @@ export default function ShipmentPage() {
             </ol>
           </Card>
 
-          {editor && <DetailsForm shipment={sh} busy={busy} onSave={(body) => run(() => call(api.PATCH("/shipments/{shipment_id}", { params: opts, body })))} />}
+          {editor && <DetailsForm key={sh.status} shipment={sh} busy={busy} onSave={(body) => run(() => call(api.PATCH("/shipments/{shipment_id}", { params: opts, body })))} />}
         </div>
       </div>
     </>

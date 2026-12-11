@@ -24,6 +24,7 @@ const ADMIN_NAV: NavItem[] = [
   { href: "/admin/devices", key: "nav.devices", show: isEditor },
   { href: "/admin/companies", key: "nav.companies", show: () => true },
   { href: "/admin/users", key: "nav.users", show: (u) => isAdmin(u) || u?.role === "SME_OWNER" },
+  { href: "/admin/simulator", key: "nav.simulator", show: isAdmin },
 ];
 
 /** Authenticated layout for dashboard users; drivers are sent to the driver app. */

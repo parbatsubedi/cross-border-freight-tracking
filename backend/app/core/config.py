@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     # Shared key that clip-on IoT trackers send as X-Device-Key (they cannot log in).
     DEVICE_INGEST_KEY: str = "dev-device-ingest-key"
 
+    # Admin-only demo simulator that drives virtual trucks (for demonstrations without GPS hardware).
+    DEMO_SIMULATOR_ENABLED: bool = True
+
     # Comma-separated list of allowed CORS origins
     CORS_ORIGINS: str = "http://localhost:3000,http://127.0.0.1:3000"
 

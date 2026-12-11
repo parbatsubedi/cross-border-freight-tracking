@@ -599,6 +599,76 @@ export interface paths {
         patch: operations["update_user_users__user_id__patch"];
         trace?: never;
     };
+    "/demo/simulations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List demo simulations
+         * @description Simulations started since the backend last restarted (running ones first by start time).
+         */
+        get: operations["list_simulations_demo_simulations_get"];
+        put?: never;
+        /**
+         * Start a live simulated trip
+         * @description For demonstrations without a GPS tracker. Drives a virtual truck along the shipment's planned route, sending a fix every `interval_seconds` through the real tracking pipeline, so the map, alerts, ETA and WebSockets behave exactly as with a real device. The whole trip, including the customs hold and other scenario events, is compressed into about `duration_minutes`.
+         *
+         *     **Restarts the shipment's tracking:** the last leg with a device is restarted, its earlier telemetry and the shipment's alerts since the previous leg are deleted, and the status returns to `IN_TRANSIT`.
+         */
+        post: operations["start_simulation_demo_simulations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/demo/history-trips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate a delivered past trip
+         * @description Creates a new `SIM-CN-…` shipment on the template's route and replays a complete trip that ended two hours ago (with a customs hold and, by default, a landslide stop). Fixes are processed as offline sync, as fast as possible. Past trips feed the Analytics page (stop hotspots, customs dwell) and `train_models --with-history`.
+         */
+        post: operations["start_history_trip_demo_history_trips_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/demo/simulations/{shipment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Simulation progress
+         * @description Progress of the latest simulation of a shipment; poll it every few seconds while it runs.
+         */
+        get: operations["get_simulation_demo_simulations__shipment_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Stop a simulation
+         * @description Stops the truck where it is. Data sent so far stays; start again to replay from the origin.
+         */
+        delete: operations["stop_simulation_demo_simulations__shipment_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -960,6 +1030,61 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HistoryTripStart */
+        HistoryTripStart: {
+            /**
+             * Customs Hold Hours
+             * @default 4
+             */
+            customs_hold_hours: number;
+            /**
+             * Landslide Hours
+             * @default 2.5
+             */
+            landslide_hours: number;
+            /**
+             * Route Deviation
+             * @description ~1.5 km detour at 60 % of the route (ROUTE_DEVIATION).
+             * @default true
+             */
+            route_deviation: boolean;
+            /**
+             * Door Tamper
+             * @description Container door opens at 70 % of the route (TAMPER_ALERT).
+             * @default true
+             */
+            door_tamper: boolean;
+            /**
+             * Temperature Excursion
+             * @description Cold-chain shipments only: reefer warms above range at 25-30 %.
+             * @default true
+             */
+            temperature_excursion: boolean;
+            /**
+             * Gps Spikes
+             * @description Add multipath GPS spikes (2 % of fixes) for the EKF to reject.
+             * @default true
+             */
+            gps_spikes: boolean;
+            /**
+             * Speed Kmh
+             * @description Average simulated driving speed.
+             * @default 35
+             */
+            speed_kmh: number;
+            /**
+             * Seed
+             * @description Random seed; the same seed replays the same trip.
+             * @default 1
+             */
+            seed: number;
+            /**
+             * Template Shipment Id
+             * Format: uuid
+             * @description Shipment whose route, companies and cold-chain settings are copied.
+             */
+            template_shipment_id: string;
         };
         /**
          * Language
@@ -1360,6 +1485,137 @@ export interface components {
             temp_max_c?: number | null;
             /** Humidity Max Pct */
             humidity_max_pct?: number | null;
+        };
+        /** SimulationStart */
+        SimulationStart: {
+            /**
+             * Customs Hold Hours
+             * @description Simulated hours parked in the first customs yard on the route.
+             * @default 3
+             */
+            customs_hold_hours: number;
+            /**
+             * Landslide Hours
+             * @description Unscheduled stop at 45 % of the route (e.g. landslide). Above 2 h it raises LONG_STOP_ANOMALY.
+             * @default 0
+             */
+            landslide_hours: number;
+            /**
+             * Route Deviation
+             * @description ~1.5 km detour at 60 % of the route (ROUTE_DEVIATION).
+             * @default true
+             */
+            route_deviation: boolean;
+            /**
+             * Door Tamper
+             * @description Container door opens at 70 % of the route (TAMPER_ALERT).
+             * @default true
+             */
+            door_tamper: boolean;
+            /**
+             * Temperature Excursion
+             * @description Cold-chain shipments only: reefer warms above range at 25-30 %.
+             * @default true
+             */
+            temperature_excursion: boolean;
+            /**
+             * Gps Spikes
+             * @description Add multipath GPS spikes (2 % of fixes) for the EKF to reject.
+             * @default true
+             */
+            gps_spikes: boolean;
+            /**
+             * Speed Kmh
+             * @description Average simulated driving speed.
+             * @default 35
+             */
+            speed_kmh: number;
+            /**
+             * Seed
+             * @description Random seed; the same seed replays the same trip.
+             * @default 1
+             */
+            seed: number;
+            /**
+             * Shipment Id
+             * Format: uuid
+             */
+            shipment_id: string;
+            /**
+             * Duration Minutes
+             * @description Real minutes the whole trip should take on screen.
+             * @default 5
+             */
+            duration_minutes: number;
+            /**
+             * Interval Seconds
+             * @description Real seconds between two fixes.
+             * @default 2
+             */
+            interval_seconds: number;
+        };
+        /** SimulationStatus */
+        SimulationStatus: {
+            /**
+             * Shipment Id
+             * Format: uuid
+             */
+            shipment_id: string;
+            /** Tracking Code */
+            tracking_code: string;
+            /** Device Identifier */
+            device_identifier: string;
+            /**
+             * Mode
+             * @description `live`: replayed in real time; `history`: a past trip, sent at once.
+             * @enum {string}
+             */
+            mode: "live" | "history";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "finished" | "stopped" | "failed";
+            /** Fixes Sent */
+            fixes_sent: number;
+            /** Fixes Total */
+            fixes_total: number;
+            /** Progress Pct */
+            progress_pct: number;
+            /**
+             * Speedup
+             * @description Simulated seconds per real second (live mode).
+             */
+            speedup: number;
+            /**
+             * Simulated Hours
+             * @description Length of the simulated trip in simulated hours.
+             */
+            simulated_hours: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Ends At
+             * @description When a live run is expected to finish.
+             */
+            ends_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            shipment_status: components["schemas"]["ShipmentStatus"] | null;
+            /** Remaining Distance Km */
+            remaining_distance_km: number | null;
+            /**
+             * Alerts
+             * @description Alerts raised so far, by event type.
+             */
+            alerts: {
+                [key: string]: number;
+            };
+            /** Error */
+            error: string | null;
         };
         /** StopHotspot */
         StopHotspot: {
@@ -2063,14 +2319,12 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description Invalid values, e.g. inverted temperature range or unknown clearing agent */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
         };
     };
@@ -2183,21 +2437,12 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Device does not exist */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
+            /** @description ended_at before started_at, or unknown device */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
         };
     };
@@ -2907,7 +3152,9 @@ export interface operations {
     contains_geofences_contains_get: {
         parameters: {
             query: {
+                /** @description WGS84 latitude */
                 latitude: number;
+                /** @description WGS84 longitude */
                 longitude: number;
             };
             header?: never;
@@ -3721,6 +3968,262 @@ export interface operations {
                 content?: never;
             };
             /** @description Not found or not visible to the caller */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_simulations_demo_simulations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationStatus"][];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Role not permitted */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Shipment or simulation not found, or the simulator is disabled */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    start_simulation_demo_simulations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimulationStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationStatus"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Role not permitted */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Shipment or simulation not found, or the simulator is disabled */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A simulation is already running for this shipment */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Shipment has no planned route or no leg with an active device */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    start_history_trip_demo_history_trips_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HistoryTripStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationStatus"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Role not permitted */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Shipment or simulation not found, or the simulator is disabled */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Template shipment has no planned route */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_simulation_demo_simulations__shipment_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shipment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationStatus"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Role not permitted */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Shipment or simulation not found, or the simulator is disabled */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_simulation_demo_simulations__shipment_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shipment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationStatus"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Role not permitted */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Shipment or simulation not found, or the simulator is disabled */
             404: {
                 headers: {
                     [name: string]: unknown;

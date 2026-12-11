@@ -23,6 +23,7 @@ clearing agent `+9779800000002`, driver `+9779800000003`.
 | Shipment timeline | `GET /shipments/{id}/alerts` |
 | Driver app | `GET /driver/assignments`, then `POST /telemetry` every 5–30 s, `POST /telemetry/batch` after regaining signal |
 | Admin | `/companies`, `/users`, `/devices`, `/geofences` |
+| Demo simulator | `POST /demo/simulations`, poll `GET /demo/simulations/{shipment_id}`, `POST /demo/history-trips` |
 
 ## Live updates (WebSocket)
 Not listed below because OpenAPI cannot describe WebSockets:
@@ -51,4 +52,5 @@ TAGS = [
     {"name": "Devices", "description": "Clip-on IoT trackers and driver phones."},
     {"name": "Companies", "description": "Importers, exporters, forwarders and clearing agents."},
     {"name": "Users", "description": "Company user management."},
+    {"name": "Demo simulator", "description": "Admin only: drive virtual trucks through the real pipeline for demos without GPS hardware."},
 ]

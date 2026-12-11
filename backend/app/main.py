@@ -11,6 +11,7 @@ from app.api.v1.openapi import DESCRIPTION, TAGS
 from app.core.config import settings
 from app.core.database import engine, redis_client
 from app.services.algorithms.map_matcher import close_http_client
+from app.services.demo_simulator import registry as simulations
 
 logger = logging.getLogger("freight")
 
@@ -19,6 +20,7 @@ logger = logging.getLogger("freight")
 async def lifespan(_: FastAPI):
     logger.info("Starting %s (%s)", settings.PROJECT_NAME, settings.ENVIRONMENT)
     yield
+    await simulations.stop_all()
     await close_http_client()
     await redis_client.aclose()
     await engine.dispose()

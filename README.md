@@ -14,6 +14,7 @@ Master's project, Tribhuvan University (Bhaktapur Multiple Campus).
 - **Cold-chain monitoring** (premium add-on): temperature/humidity excursion alerts for reefer containers.
 - **Analytics**: DBSCAN stop hotspots and customs dwell statistics for the bottleneck study.
 - **Live updates** over WebSockets.
+- **Demo simulator**: virtual trucks with scripted events (customs hold, landslide, detour, door opening, reefer excursion) for demonstrations without GPS hardware.
 - **REST API** with role-based access (admin, SME owner, clearing agent, driver) and Swagger docs.
 
 ## Installation
@@ -170,7 +171,7 @@ For a production build instead of the dev server: `npm run build && npm start`.
 |---|---|
 | Run backend tests | `pytest -q` (uses your local DB with rolled-back transactions, and Redis DB 15) |
 | New migration after a model change | `alembic revision --autogenerate -m "..."` then `alembic upgrade head` |
-| Simulate a live trip | `python -m scripts.simulate_trip live NPL-CN-2026 --speedup 30` |
+| Simulate a live trip | `python -m scripts.simulate_trip live NPL-CN-2026 --minutes 5` |
 | Reproduce the report's evaluation | `python -m scripts.evaluate` (writes `ml_models/evaluation/`) |
 | Frontend tests | `cd frontend && npm test` and `npm run test:e2e` |
 | Regenerate API types | `cd frontend && npm run gen:api` (backend must be running) |
@@ -253,7 +254,7 @@ npm run dev                                             # http://localhost:3000
 ```
 
 **5. Tests and other commands** are the same as in B5, run in the activated venv
-(`pytest -q`, `python -m scripts.simulate_trip live NPL-CN-2026 --speedup 30`, `npm test`, ...).
+(`pytest -q`, `python -m scripts.simulate_trip live NPL-CN-2026 --minutes 5`, `npm test`, ...).
 
 **Windows troubleshooting**
 | Problem | Fix |
@@ -298,17 +299,29 @@ docker compose down -v                    # remove everything incl. data (then r
 Backend and frontend code are mounted into the containers and reload on save. Rebuild
 (`docker compose up -d --build`) only after changing `backend/requirements*.txt` or the `Dockerfile`.
 
-### See tracking in action (simulated trips)
+### See tracking in action without a GPS tracker (demo simulator)
+No hardware needed. A virtual truck drives a shipment's planned route and its GPS fixes go through
+the real pipeline (EKF, map matching, geofences, anomaly detection, cold chain, ETA) and the live
+WebSocket, so every screen reacts as it would to a real device.
+
+**In the web app (best for a live demo):** log in as the admin (`+9779800000000`), open
+*Administration → Demo simulator*, click **Open and simulate** next to `NPL-CN-2026` and press
+**Start simulated trip**. Pick how many real minutes the trip should take (2 to 20) and which events
+happen on the way: customs hold, landslide stop (long-stop alert), detour (route-deviation alert),
+container door opened (tamper alert), reefer warming up (temperature alert, cold-chain shipments),
+GPS noise spikes. The same page generates delivered **past trips** that fill the Analytics page.
+
+**From the command line** (same engine):
 ```bash
-# Live: a truck drives NPL-CN-2026 from Rasuwagadhi to Kathmandu; open the shipment page to watch it.
-docker compose exec backend python -m scripts.simulate_trip live NPL-CN-2026 --speedup 30
-# Cold-chain reefer on the Araniko (Tatopani) corridor
-docker compose exec backend python -m scripts.simulate_trip live NPL-CN-3051
-# Past delivered trips for analytics and ETA training, then retrain with them
-docker compose exec backend python -m scripts.simulate_trip history --seed 4
-docker compose exec backend python -m scripts.train_models --with-history
+docker compose exec backend python -m scripts.simulate_trip live NPL-CN-2026 --minutes 5
+docker compose exec backend python -m scripts.simulate_trip live NPL-CN-3051 --minutes 5 --landslide-hours 3   # cold chain
+docker compose exec backend python -m scripts.simulate_trip history --seed 4        # a delivered past trip
+docker compose exec backend python -m scripts.train_models --with-history           # retrain ETA with them
 ```
-Re-run `seed_data` to reset the demo shipments afterwards.
+Starting a live trip restarts that shipment's tracking from the origin. Fix timestamps follow a fast
+simulated clock that catches up with real time on arrival, so early in a run the page shows
+"last update: N hours ago". Re-run `seed_data` to reset the demo shipments completely. Set
+`DEMO_SIMULATOR_ENABLED=false` to switch the simulator API off (e.g. in production).
 
 ### Track with a real phone
 Browsers only give GPS to secure pages, so serve the web app over HTTPS from your machine
