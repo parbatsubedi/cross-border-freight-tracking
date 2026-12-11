@@ -4,6 +4,8 @@ End-to-end cargo visibility for Nepalese SME importers and exporters on the Nepa
 Chinese supplier hubs → Rasuwagadhi (Kerung) / Tatopani dry ports → Nepal Customs → Kathmandu.
 Master's project, Tribhuvan University (Bhaktapur Multiple Campus).
 
+**Using the app:** see the [user manual](docs/USER_MANUAL.md) (every menu and feature, with screenshots, plus a demo script).
+
 ## Features
 - **Telemetry ingestion** from clip-on IoT GPS trackers and a driver mobile web app, including offline batch sync.
 - **Extended Kalman Filter** denoising of multipath spikes and altitude jitter in Himalayan gorges.
