@@ -26,13 +26,14 @@ from datetime import datetime, timedelta, timezone
 import httpx
 from geoalchemy2.shape import from_shape
 from shapely.geometry import LineString, Point, Polygon
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal, engine, redis_client
 from app.core.security import hash_password
 from app.models import (
+    AlertEvent,
     Company,
     CompanyType,
     Device,
@@ -42,6 +43,7 @@ from app.models import (
     Shipment,
     ShipmentLeg,
     ShipmentStatus,
+    TelemetryLog,
     User,
     UserRole,
     ZoneType,
@@ -245,6 +247,11 @@ async def seed() -> None:
                 {"device_id": reefer.device_id, "vehicle_plate_no": plate, "driver_name": driver,
                  "driver_phone": phone, "started_at": started, "ended_at": None},
             )
+        # Reset the demo shipments' tracking history (e.g. after a demo simulator run).
+        for shp in (shipment, pharma):
+            shp.predicted_eta = None
+        await session.execute(delete(AlertEvent).where(AlertEvent.shipment_id.in_([shipment.shipment_id, pharma.shipment_id])))
+        await session.execute(delete(TelemetryLog).where(TelemetryLog.device_id.in_([device.device_id, reefer.device_id])))
         await session.commit()
 
     # Fresh tracking state so the first fix after seeding starts clean.
